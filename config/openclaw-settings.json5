@@ -1,0 +1,29 @@
+// Settings to merge into ~/.openclaw/openclaw.json (zero-cost setup).
+// Easiest way: run the commands in README.md Step 3. Use this file only as a reference.
+{
+  agents: {
+    defaults: {
+      model: {
+        primary: "google/gemini-4-argon"   // free tier via your Gemini API key
+        // Later (optional, paid): add a stronger model here and keep Gemini as fallback.
+      }
+    }
+  },
+  tools: {
+    web: {
+      search: { provider: "duckduckgo" }   // key-free web search (needs @openclaw/duckduckgo-plugin)
+    }
+  },
+  plugins: {
+    entries: {
+      duckduckgo: { config: { webSearch: { region: "in-en", safeSearch: "moderate" } } }
+    }
+  },
+  channels: {
+    telegram: {
+      enabled: true,
+      // botToken is added by: openclaw channels add --channel telegram --token <token>
+      dmPolicy: "pairing"                    // only phones you approve can talk to the bot
+    }
+  }
+}

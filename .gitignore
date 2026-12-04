@@ -1,0 +1,7 @@
+config/secrets.env
+data/*.db
+data/*.json
+data/*.md
+!data/.gitkeep
+__pycache__/
+config/resume.md

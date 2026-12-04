@@ -1,0 +1,54 @@
+{
+  "_note": "Edit this file to change what the agent searches for. No code changes needed.",
+  "country": "in",
+  "locations": [
+    "Hyderabad",
+    "Bangalore",
+    "Remote"
+  ],
+  "target_roles": [
+    "AI Engineer",
+    "GenAI Engineer",
+    "AI Automation",
+    "LLM Engineer",
+    "Prompt Engineer"
+  ],
+  "must_have_any": [
+    "AI",
+    "GenAI",
+    "LLM",
+    "automation",
+    "agent",
+    "RAG",
+    "machine learning",
+    "n8n"
+  ],
+  "boost_keywords": {
+    "n8n": 3,
+    "RAG": 3,
+    "agent": 3,
+    "agentic": 3,
+    "LLM": 2,
+    "prompt": 2,
+    "automation": 2,
+    "python": 2,
+    "langchain": 2,
+    "chatbot": 2,
+    "operations": 1,
+    "payments": 1,
+    "team lead": 1,
+    "scrum": 1
+  },
+  "exclude_keywords": [
+    "PhD",
+    "Senior Staff",
+    "Principal Scientist",
+    "10+ years Java",
+    "unpaid",
+    "intern"
+  ],
+  "max_days_old": 2,
+  "results_per_query": 20,
+  "top_n_in_digest": 7,
+  "followup_after_days": 7
+}

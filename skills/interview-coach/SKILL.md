@@ -7,7 +7,7 @@ description: Interview preparation for AI / GenAI / automation roles - mock inte
 
 ## Mock interview ("prep me for <company>" / "mock interview")
 1. If a company is named, do max 2 `web_search` calls on its AI work and interview pattern.
-2. Check past notes: `C:\Users\rajas\anaconda3\envs\job-agent\python.exe C:\Users\rajas\job-agent\scripts\tracker.py debriefs --company "<company>"`
+2. Check past notes: `python3 ~/job-agent/scripts/tracker.py debriefs --company "<company>"`
 3. Ask **one question at a time**, 5 questions total, mixed:
    - 2 concepts (LLMs, RAG, embeddings/vector DBs, prompt engineering, AI agents, tool calling, evaluation, hallucination control)
    - 1 practical (design an automation / chatbot / agent for a business problem)
@@ -24,7 +24,7 @@ Simple language, one analogy, one diagram in text if useful, and the one-line in
 
 ## Debrief after a real interview ("debrief <company>")
 Ask: which round, what they asked, what went well, what was hard. Then save:
-`C:\Users\rajas\anaconda3\envs\job-agent\python.exe C:\Users\rajas\job-agent\scripts\tracker.py debrief "<company>" "<round>" --questions "..." --well "..." --improve "..."`
+`python3 ~/job-agent/scripts/tracker.py debrief "<company>" "<round>" --questions "..." --well "..." --improve "..."`
 Then update status with `tracker.py update`, and suggest the 2 topics to revise next.
 
 ## Rules

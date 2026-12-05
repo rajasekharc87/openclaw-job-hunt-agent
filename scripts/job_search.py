@@ -12,6 +12,7 @@ import re
 import sys
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from common import db, load_profile, load_secrets
 
@@ -34,26 +35,30 @@ def fetch(profile, secrets):
     app_id, app_key = secrets.get("ADZUNA_APP_ID"), secrets.get("ADZUNA_APP_KEY")
     if not app_id or not app_key:
         sys.exit("Missing ADZUNA_APP_ID / ADZUNA_APP_KEY in config/secrets.env (free at developer.adzuna.com)")
+    def one(role, where):
+        params = {
+            "app_id": app_id, "app_key": app_key, "what": role,
+            "results_per_page": profile.get("results_per_query", 20),
+            "max_days_old": profile.get("max_days_old", 2),
+            "sort_by": "date", "content-type": "application/json",
+        }
+        if where.lower() != "remote":
+            params["where"] = where
+        else:
+            params["what"] = f"{role} remote"
+        url = API.format(country=profile["country"]) + "?" + urllib.parse.urlencode(params)
+        try:
+            with urllib.request.urlopen(url, timeout=20) as r:
+                return json.load(r).get("results", [])
+        except Exception as e:  # keep going if one query fails
+            print(f"<!-- query failed: {role} / {where}: {e} -->", file=sys.stderr)
+            return []
+    pairs = [(r, w) for r in profile["target_roles"] for w in profile["locations"]]
     jobs = {}
-    for role in profile["target_roles"]:
-        for where in profile["locations"]:
-            params = {
-                "app_id": app_id, "app_key": app_key, "what": role,
-                "results_per_page": profile.get("results_per_query", 20),
-                "max_days_old": profile.get("max_days_old", 2),
-                "sort_by": "date", "content-type": "application/json",
-            }
-            if where.lower() != "remote":
-                params["where"] = where
-            else:
-                params["what"] = f"{role} remote"
-            url = API.format(country=profile["country"]) + "?" + urllib.parse.urlencode(params)
-            try:
-                with urllib.request.urlopen(url, timeout=20) as r:
-                    for j in json.load(r).get("results", []):
-                        jobs[str(j["id"])] = j
-            except Exception as e:  # keep going if one query fails
-                print(f"<!-- query failed: {role} / {where}: {e} -->", file=sys.stderr)
+    with ThreadPoolExecutor(max_workers=8) as ex:  # all queries at once = fast
+        for batch in ex.map(lambda p: one(*p), pairs):
+            for j in batch:
+                jobs[str(j["id"])] = j
     return list(jobs.values())
 
 

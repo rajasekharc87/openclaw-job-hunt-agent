@@ -15,13 +15,16 @@ A personal AI agent that runs on my laptop and talks to me on Telegram. It finds
  OpenClaw gateway (my laptop)  ── brain: Gemini (free API tier)
         │
         ├── Skills (SKILL.md instructions)
-        │     ├── job-search       → finds + ranks jobs
+        │     ├── job-search       → finds + ranks jobs from 2 verified sources
+        │     ├── apply-assist     → tailored answers / email application, human approval
         │     ├── job-tracker      → applications, follow-ups, stats
         │     ├── interview-coach  → mock interviews, revision, debriefs
         │     └── jd-matcher       → JD vs resume fit, tailored bullets
         │
         ├── Python scripts (standard library only, nothing to install)
-        │     ├── job_search.py    → Adzuna jobs API (free) + scoring + de-duplication
+        │     ├── job_search.py    → Adzuna jobs API (free), parallel queries, scoring, de-dup
+        │     ├── ats_search.py    → Greenhouse / Lever / Ashby public job-board APIs (real links)
+        │     ├── send_email.py    → Gmail draft → approve → send; marks Applied only on success
         │     └── tracker.py       → SQLite database (local file)
         │
         ├── Web search: DuckDuckGo (key-free)
@@ -29,6 +32,8 @@ A personal AI agent that runs on my laptop and talks to me on Telegram. It finds
 ```
 
 **Design choices**
+- **Human-in-the-loop applying.** The agent prepares every application; the user approves. "Applied" is set only by the user or by code after Gmail accepts the email.
+- **Verified sources only.** Testing showed the LLM sometimes invented job links and claimed actions it never did, so all job data and links now come from scripts calling real APIs.
 - **Scripts do the facts, the AI does the language.** Job data and the tracker come from code and a database, so the AI cannot invent jobs or lose records.
 - **Config, not code.** Roles, cities and keywords are in `config/profile.json`.
 - **Safe by default.** No logins to job sites, no auto-apply, no sending emails. Telegram pairing means only my phone can use the bot.
@@ -79,10 +84,8 @@ openclaw pairing approve telegram <CODE>
 ```
 
 **Step 5: Install the skills**
-Copy the 4 folders in `skills/` into `~/.openclaw/skills/`, then check:
-```bash
-openclaw skills list
-```
+Windows: `powershell -ExecutionPolicy Bypass -File scripts\install_skills.ps1` (fills in your Python and folder paths), then `openclaw gateway restart`.
+Mac/Linux: copy the folders in `skills/` into `~/.openclaw/skills/`. Check with `openclaw skills list`.
 
 **Step 6: Test the scripts on their own**
 ```bash
@@ -113,6 +116,9 @@ Check them with `openclaw cron list` (newer versions may call this `openclaw aut
 | `applied 2` / `applied to HCL, GenAI Engineer (Naukri)` | Saved to tracker |
 | `HCL update: interview R1 Monday` | Status updated |
 | `tell me about Mouritech` | Short company brief + questions to ask |
+| `apply 3` | Tailored answers + cover note (career page) or an email draft with resume (email jobs) |
+| `yes 3` | Sends the approved email draft (proof in Gmail Sent) |
+| `done 3` | Marks a job you applied to yourself as Applied |
 | `prep me for Infosys` | 5-question mock interview with scores |
 | `quiz me on RAG` | Quick revision |
 | `debrief Infosys` | Saves interview questions + lessons |
@@ -134,11 +140,16 @@ Check them with `openclaw cron list` (newer versions may call this `openclaw aut
 - Multi-agent setup: separate "Scout" (jobs), "Coach" (interviews) and "Writer" (resume/cover notes) agents.
 - Dashboard web page for the tracker.
 
-## 6. Interview pitch (30 seconds)
+## 6. Lessons learned (good interview material)
+- **LLMs take shortcuts on multi-step tasks.** On the free model, the agent reported "Applied" without opening a browser, and returned job links that were 404s. Fix: move facts and actions into deterministic code; let the LLM only write and decide.
+- **Approval gates beat autonomy for irreversible actions.** Sending an application can't be undone, so the agent drafts and the human approves.
+- **Free tiers have real limits.** Each agent turn sends ~15-20K tokens of instructions; lower effort settings and scheduled (not chatty) use keep it at ₹0.
+
+## 7. Interview pitch (30 seconds)
 
 "I built a personal AI job-hunt agent on OpenClaw. It runs on a schedule, pulls jobs from a jobs API, scores them against a configurable profile, removes duplicates in SQLite, and sends a digest to Telegram. I wrote four custom skills: job search, application tracking, JD-to-resume matching and interview coaching. A key design choice was letting scripts handle the facts and the LLM handle the language, so it can't hallucinate job listings. It runs at zero cost on free tiers, and the model is swappable through config."
 
-## 7. Folder structure
+## 8. Folder structure
 ```
 job-agent/
 ├── README.md
@@ -146,14 +157,20 @@ job-agent/
 │   ├── profile.json              # what to search for (edit freely)
 │   ├── secrets.example.env       # copy to secrets.env (never commit)
 │   ├── openclaw-settings.json5   # reference settings
-│   └── resume.md                 # you create this
+│   ├── ats_companies.json        # company career boards to scan (edit freely)
+│   ├── applicant.md              # you create this (private)
+│   ├── resume.md / resume.pdf    # you add these (private)
 ├── scripts/
 │   ├── common.py
 │   ├── job_search.py
-│   └── tracker.py
+│   ├── ats_search.py
+│   ├── send_email.py
+│   ├── tracker.py
+│   └── install_skills.ps1
 ├── skills/
 │   ├── job-search/SKILL.md
 │   ├── job-tracker/SKILL.md
+│   ├── apply-assist/SKILL.md
 │   ├── interview-coach/SKILL.md
 │   └── jd-matcher/SKILL.md
 └── data/                         # SQLite database (created automatically, not committed)

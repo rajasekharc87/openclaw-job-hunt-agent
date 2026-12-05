@@ -1,7 +1,8 @@
 """Application tracker + interview log (SQLite, free, local).
 
 Usage:
-  python3 tracker.py add "HCL" "GenAI Engineer" [--source Naukri] [--url URL] [--notes "..."]
+  python3 tracker.py add "HCL" "GenAI Engineer" [--status Shortlisted|Applied] [--source Naukri] [--url URL]
+  python3 tracker.py remove 3                            # delete row #3 (e.g. a duplicate)
   python3 tracker.py update "HCL" "Interview R1"        # updates latest application at that company
   python3 tracker.py list [--status Applied]
   python3 tracker.py followups                           # Applied with no update for N days
@@ -10,7 +11,7 @@ Usage:
   python3 tracker.py debriefs [--company Infosys]
   python3 tracker.py export                              # CSV to stdout (for Sheets/Excel)
 
-Statuses (suggested): Applied, Screening, Interview R1, Interview R2, HR Round, Offer, Rejected, Withdrawn
+Statuses: Shortlisted (not applied yet), Applied, Screening, Interview R1, Interview R2, HR Round, Offer, Rejected, Withdrawn
 """
 import argparse
 import csv
@@ -32,6 +33,8 @@ def main():
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("add"); p.add_argument("company"); p.add_argument("role")
     p.add_argument("--source"); p.add_argument("--url"); p.add_argument("--notes")
+    p.add_argument("--status", default="Shortlisted")
+    p = sp.add_parser("remove"); p.add_argument("id", type=int)
     p = sp.add_parser("update"); p.add_argument("company"); p.add_argument("status"); p.add_argument("--notes")
     p = sp.add_parser("list"); p.add_argument("--status")
     sp.add_parser("followups"); sp.add_parser("stats"); sp.add_parser("export")
@@ -42,9 +45,17 @@ def main():
     conn = db()
 
     if a.cmd == "add":
-        conn.execute("INSERT INTO applications(company,role,source,url,notes) VALUES(?,?,?,?,?)",
-                     (a.company, a.role, a.source, a.url, a.notes))
-        conn.commit(); print(f"Saved: {a.company} - {a.role} (Applied)")
+        dup = conn.execute("SELECT id, status FROM applications WHERE lower(company)=lower(?) AND lower(role)=lower(?)",
+                           (a.company, a.role)).fetchone()
+        if dup:
+            sys.exit(f"Already in tracker: #{dup['id']} {a.company} - {a.role} ({dup['status']}). Use update instead.")
+        conn.execute("INSERT INTO applications(company,role,status,source,url,notes) VALUES(?,?,?,?,?,?)",
+                     (a.company, a.role, a.status, a.source, a.url, a.notes))
+        conn.commit(); print(f"Saved: {a.company} - {a.role} ({a.status})")
+
+    elif a.cmd == "remove":
+        conn.execute("DELETE FROM applications WHERE id=?", (a.id,))
+        conn.commit(); print(f"Removed #{a.id}")
 
     elif a.cmd == "update":
         row = conn.execute("SELECT id FROM applications WHERE lower(company)=lower(?) ORDER BY id DESC LIMIT 1",

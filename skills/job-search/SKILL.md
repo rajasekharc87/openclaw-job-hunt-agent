@@ -1,27 +1,26 @@
 ---
 name: job-search
-description: Find new AI / GenAI / automation job openings in India and remote, rank them, and send a short digest. Use for "find jobs", "any new jobs?", the daily job digest, or company research before applying.
+description: Find new AI / GenAI / automation job openings (India and remote) from two verified sources and send a ranked digest. Use for "jobs", "new jobs", "any jobs?", "openings", the daily digest, or company research.
 ---
 
 # Job Search
 
-## Daily digest / "find jobs"
-1. Run: `C:\Users\rajas\anaconda3\envs\job-agent\python.exe C:\Users\rajas\job-agent\scripts\job_search.py`
-2. Reply in this format, max 7 jobs, highest score first:
-   `1. <Title> - <Company> (<Location>) - <one-line why it fits> - <link>`
-3. End with one line: "Reply 'applied <n>' to log it, or 'match <n>' to check fit."
-4. If the script says "No new matching jobs today", say so in one line. Do not invent jobs.
+## Golden rule: never invent jobs or links
+Every job and link you show MUST come from the output of the two scripts below (or a real web_search result the user asked for). Never type, build, shorten or guess a URL. If a script fails, say so and show the error - do not fill the gap yourself.
 
-## Wider search (only when the user asks, or the API returns nothing)
-- Use `web_search` for: `"<role>" jobs Hyderabad OR Bangalore OR remote posted this week`.
-- Only list results that have a real link. Mark them "(web)".
-- Never log in to LinkedIn, Naukri or any job site, and never scrape pages that need a login.
-
-## "applied <n>" after a digest
-Run `C:\Users\rajas\anaconda3\envs\job-agent\python.exe C:\Users\rajas\job-agent\scripts\tracker.py add "<Company>" "<Title>" --source Adzuna --url "<link>"` using job number n from the last digest.
+## Daily digest / "any new jobs?"
+1. Run both:
+   - `python3 ~/job-agent/scripts/job_search.py` (Adzuna - broad job market)
+   - `python3 ~/job-agent/scripts/ats_search.py` (company career boards - Greenhouse/Lever/Ashby, usually apply without login)
+2. Merge into ONE numbered list, max 8, career-board jobs first. For each:
+   `<n>. <Title> - <Company> (<Location>) - Fit: Strong/Possible/Stretch - <one-line reason> - <link exactly as printed by the script>`
+3. Fit labels: Senior/Staff/Lead/Principal/Architect titles or 3+ years production coding = Stretch. AI automation, AI ops, GenAI implementation, n8n/workflow, junior/mid AI roles = Strong or Possible.
+4. End with: "Reply 'match <n>' to check fit or 'apply <n>' to prepare the application."
+5. Remember the numbering - "apply 3" refers to item 3 of the latest digest.
 
 ## Company research ("tell me about <company>")
-Use `web_search` (max 3 searches). Give: what they do, AI/GenAI work they are known for, recent news (last 6 months), and 3 smart questions to ask the interviewer. Keep it under 200 words.
+Use web_search (max 3). Give: what they do, their AI work, recent news, 3 smart questions to ask. Under 200 words. Only cite links that the search actually returned.
 
 ## Settings
-Roles, cities, keywords and exclusions live in `C:\Users\rajas\job-agent\config\profile.json`. If the user says "also search for X roles" or "stop showing Y", edit that file and confirm the change.
+Roles/cities/keywords: `~/job-agent/config/profile.json`. Company boards: `~/job-agent/config/ats_companies.json`. Edit these when the user asks to add or remove roles, cities or companies, and confirm.
+Never log in to LinkedIn, Naukri or any job site.

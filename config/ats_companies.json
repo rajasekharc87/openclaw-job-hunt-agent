@@ -1,0 +1,15 @@
+{
+  "_note": "Company job boards with free public APIs (no login). Run 'python ats_search.py --check' to see which boards exist; remove the ones marked NOT FOUND. Add more by finding the company's careers URL: boards.greenhouse.io/<name>, jobs.lever.co/<name>, jobs.ashbyhq.com/<name>.",
+  "greenhouse": [
+    "postman", "databricks", "stripe", "cloudflare", "gitlab", "mongodb", "twilio",
+    "okta", "elastic", "confluent", "rubrik", "samsara", "coinbase", "airbnb",
+    "pinterest", "phonepe", "groww", "razorpaysoftwareprivatelimited", "sprinklr", "druva"
+  ],
+  "lever": [
+    "meesho", "cred", "zeta", "paytm", "jupiter", "plaid", "palantir", "hackerrank",
+    "mindtickle", "chargebee"
+  ],
+  "ashby": [
+    "openai", "notion", "cohere", "ramp", "deel", "sarvam", "glean", "writer"
+  ]
+}

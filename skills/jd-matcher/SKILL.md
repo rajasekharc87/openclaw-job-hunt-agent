@@ -5,7 +5,7 @@ description: Compare a job description with the user's resume - fit score, match
 
 # JD Matcher
 
-Resume file: `C:\Users\rajas\job-agent\config\resume.md` (the user pastes their resume text here once).
+Resume file: `~/job-agent/config/resume.md` (the user pastes their resume text here once).
 If it is missing, ask the user to paste their resume once and save it to that file.
 
 ## Steps

@@ -4,4 +4,7 @@ data/*.json
 data/*.md
 !data/.gitkeep
 __pycache__/
+data/outbox/
 config/resume.md
+config/resume.pdf
+config/applicant.md

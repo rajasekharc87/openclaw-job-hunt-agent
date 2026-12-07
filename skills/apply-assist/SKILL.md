@@ -20,6 +20,7 @@ Tracker: `python3 ~/job-agent/scripts/tracker.py`. Email: `python3 ~/job-agent/s
 2. Check the tracker for the same company + role. If already Applied, say so and stop.
 3. `web_fetch` the job link from the digest (never a guessed URL). Find the role requirements and how to apply:
    - **Email address in the post** (e.g. "send CV to hr@...") -> EMAIL ROUTE
+   - **Recruiter email from gmail_jobs.py** (item has a reply-to contact) -> EMAIL ROUTE, to that contact, subject "Re: <their subject>"
    - **Career page / ATS / LinkedIn / Naukri** -> CAREER PAGE ROUTE
 4. Always include a **claims check**: each statement about the user's skills + the resume.md line it comes from. Wording: LangChain, LangGraph, agentic AI, guardrails = "learning" / "practice project", never "hands-on experience".
 

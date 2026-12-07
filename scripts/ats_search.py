@@ -26,7 +26,7 @@ INDIA = re.compile(r"india|hyderabad|bengaluru|bangalore|chennai|pune|mumbai|gur
 # "Remote" only counts when it is worldwide / APAC - not "Remote - Chicago" (US-only remote)
 GLOBAL_REMOTE = re.compile(r"^\W*(remote|anywhere|worldwide|global)(\W+(worldwide|global|anywhere|apac|asia|asia[- ]pacific))?\W*$", re.I)
 NON_TECH = re.compile(r"\b(seller|sales|account executive|account manager|recruiter|marketing|counsel|legal|business development)\b", re.I)
-SENIOR = re.compile(r"\b(senior|sr\.?|staff|lead|principal|director|head|manager|architect)\b", re.I)
+SENIOR = re.compile(r"\b(staff|principal|director|architect|distinguished|vp)\b", re.I)
 
 
 def get(url):

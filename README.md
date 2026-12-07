@@ -25,6 +25,7 @@ A personal AI agent that runs on my laptop and talks to me on Telegram. It finds
         │     ├── job_search.py    → Adzuna jobs API (free), parallel queries, scoring, de-dup
         │     ├── ats_search.py    → Greenhouse / Lever / Ashby public job-board APIs (real links)
         │     ├── send_email.py    → Gmail draft → approve → send; marks Applied only on success
+        │     ├── gmail_jobs.py    → reads job alerts / recruiter / interview emails (IMAP, read-only)
         │     └── tracker.py       → SQLite database (local file)
         │
         ├── Web search: DuckDuckGo (key-free)
@@ -165,6 +166,7 @@ job-agent/
 │   ├── job_search.py
 │   ├── ats_search.py
 │   ├── send_email.py
+│   ├── gmail_jobs.py
 │   ├── tracker.py
 │   └── install_skills.ps1
 ├── skills/

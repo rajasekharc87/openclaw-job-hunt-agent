@@ -8,15 +8,20 @@ description: Find new AI / GenAI / automation job openings (India and remote) fr
 ## Golden rule: never invent jobs or links
 Every job and link you show MUST come from the output of the two scripts below (or a real web_search result the user asked for). Never type, build, shorten or guess a URL. If a script fails, say so and show the error - do not fill the gap yourself.
 
-## Daily digest / "any new jobs?"
-1. Run both:
-   - `python3 ~/job-agent/scripts/job_search.py` (Adzuna - broad job market)
-   - `python3 ~/job-agent/scripts/ats_search.py` (company career boards - Greenhouse/Lever/Ashby, usually apply without login)
-2. Merge into ONE numbered list, max 8, career-board jobs first. For each:
-   `<n>. <Title> - <Company> (<Location>) - Fit: Strong/Possible/Stretch - <one-line reason> - <link exactly as printed by the script>`
+## Daily digest / "any new jobs?" / scheduled digest
+1. Run exactly ONE command: `python3 ~/job-agent/scripts/digest.py`
+   It prints three sections: FROM YOUR GMAIL, COMPANY CAREER BOARDS, JOB MARKET. Do NOT use web_search for the digest.
+2. Reply with the same three sections, in that order:
+   - **From your Gmail**: interviews and recruiter emails first (sender, role, reply-to contact), then job alerts (subject + link). If it says "No new job-related emails", write that.
+   - **Jobs**: one numbered list across career boards + Adzuna, max 8, career-board jobs first:
+     `<n>. <Title> - <Company> (<Location>) - Fit: Strong/Possible/Stretch - <one-line reason> - <link exactly as printed>`
+   - If a section shows "[SOURCE FAILED: ...]", say which source failed. Never fill the gap with other results.
 3. Fit labels: Senior/Staff/Lead/Principal/Architect titles or 3+ years production coding = Stretch. AI automation, AI ops, GenAI implementation, n8n/workflow, junior/mid AI roles = Strong or Possible.
-4. End with: "Reply 'match <n>' to check fit or 'apply <n>' to prepare the application."
-5. Remember the numbering - "apply 3" refers to item 3 of the latest digest.
+4. Number Gmail recruiter emails too (continue the numbering) so "apply <n>" works for them.
+5. End with: "Reply 'match <n>' to check fit or 'apply <n>' to prepare the application."
+
+## Gmail only ("check my mail", "any recruiter emails?")
+Run `python3 ~/job-agent/scripts/gmail_jobs.py --days 7` and summarise by category. Interview invites first, with date/time if present.
 
 ## Company research ("tell me about <company>")
 Use web_search (max 3). Give: what they do, their AI work, recent news, 3 smart questions to ask. Under 200 words. Only cite links that the search actually returned.

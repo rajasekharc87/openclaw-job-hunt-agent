@@ -1,179 +1,211 @@
-# Job Hunt Agent (OpenClaw) - zero-cost personal AI job assistant
+# Job Hunt Agent — an AI agent for my job search
 
-A personal AI agent that runs on my laptop and talks to me on Telegram. It finds AI / GenAI / automation jobs every morning, tracks my applications, reminds me to follow up, checks how well a job fits my resume, and runs mock interviews.
+A personal AI agent that finds jobs every morning, prepares tailored applications, emails recruiters with my approval, tracks every application and coaches me for interviews. It runs on my laptop and I control it from Telegram.
 
-**Running cost today: ₹0.** Every part uses a free tier or runs locally. Paid upgrades are optional and listed in the roadmap.
+Built with **OpenClaw** (agent runtime), **Gemini 2.5 Flash** (LLM), **LangGraph** (stateful apply workflow), **Python** tools and **SQLite**.
+
+### Highlights
+
+| | |
+|---|---|
+| **3 verified job sources** | Gmail (read-only), company career boards (Greenhouse / Lever / Ashby APIs), Adzuna jobs API |
+| **Measured quality** | LLM fit-labelling accuracy improved **50% → 92%** on a 60-job hand-labelled evaluation set |
+| **LangGraph apply flow** | Conditional routing, a self-correction loop, an independent reviewer (maker-checker), human-in-the-loop interrupts and SQLite checkpoints |
+| **Human approval for irreversible actions** | Nothing is sent without "yes"; "Applied" is set only with proof |
+| **Runs on a schedule** | 8 AM digest, 6 PM follow-up check, Sunday summary — delivered to Telegram |
+| **Cost** | About ₹500/month (Gemini paid tier, prepaid, with a spend cap). Everything else is free |
 
 ---
 
 ## 1. Architecture
 
-```
- Phone (Telegram)
-        │  messages / daily digests
-        ▼
- OpenClaw gateway (my laptop)  ── brain: Gemini (free API tier)
-        │
-        ├── Skills (SKILL.md instructions)
-        │     ├── job-search       → finds + ranks jobs from 2 verified sources
-        │     ├── apply-assist     → tailored answers / email application, human approval
-        │     ├── job-tracker      → applications, follow-ups, stats
-        │     ├── interview-coach  → mock interviews, revision, debriefs
-        │     └── jd-matcher       → JD vs resume fit, tailored bullets
-        │
-        ├── Python scripts (standard library only, nothing to install)
-        │     ├── job_search.py    → Adzuna jobs API (free), parallel queries, scoring, de-dup
-        │     ├── ats_search.py    → Greenhouse / Lever / Ashby public job-board APIs (real links)
-        │     ├── send_email.py    → Gmail draft → approve → send; marks Applied only on success
-        │     ├── gmail_jobs.py    → reads job alerts / recruiter / interview emails (IMAP, read-only)
-        │     └── tracker.py       → SQLite database (local file)
-        │
-        ├── Web search: DuckDuckGo (key-free)
-        └── Scheduled jobs: 8 AM digest, 6 PM follow-ups, Sunday summary
+```mermaid
+flowchart LR
+    U[Me on Telegram] <--> G[OpenClaw gateway<br/>on my laptop]
+    G <--> L[Gemini 2.5 Flash<br/>LLM]
+    G --> S[Skills<br/>job-search · apply-assist · job-tracker<br/>jd-matcher · interview-coach]
+    G --> C[Scheduler<br/>8 AM · 6 PM · Sun 7 PM]
+    G --> A{Approval gate<br/>'Ask me'}
+    A --> T[Python tools]
+    T --> D[digest.py]
+    D --> GM[Gmail IMAP<br/>read-only]
+    D --> B[Greenhouse / Lever / Ashby<br/>public job APIs]
+    D --> Z[Adzuna API]
+    T --> E[send_email.py] --> SMTP[Gmail SMTP]
+    T --> TR[tracker.py] --> DB[(SQLite)]
+    T --> AG[apply_graph.py<br/>LangGraph]
 ```
 
-**Design choices**
-- **Human-in-the-loop applying.** The agent prepares every application; the user approves. "Applied" is set only by the user or by code after Gmail accepts the email.
-- **Verified sources only.** Testing showed the LLM sometimes invented job links and claimed actions it never did, so all job data and links now come from scripts calling real APIs.
-- **Scripts do the facts, the AI does the language.** Job data and the tracker come from code and a database, so the AI cannot invent jobs or lose records.
-- **Config, not code.** Roles, cities and keywords are in `config/profile.json`.
-- **Safe by default.** No logins to job sites, no auto-apply, no sending emails. Telegram pairing means only my phone can use the bot.
-- **Swappable brain.** The model is one line of config, so it can be upgraded later without changing anything else.
+**Core idea: code handles facts and actions, the LLM handles judgement and language.** Job data, links and application status come from scripts and a database, so the agent cannot invent jobs or claim it applied.
 
-## 2. Zero-cost stack
+## 2. The LangGraph apply flow
 
-| Part | Choice | Cost | Limit to watch |
-|---|---|---|---|
-| Agent | OpenClaw | Free, open source | - |
-| AI model | Gemini API key (Google AI Studio) | Free tier | Daily request limits on the free tier |
-| Jobs data | Adzuna API (India: `in`) | Free tier | About 1,000 calls/month |
-| Web search | DuckDuckGo plugin | Free, no key | Unofficial and can break sometimes |
-| Database | SQLite (built into Python) | Free | - |
-| Chat | Telegram bot | Free | - |
+`scripts/apply_graph.py` turns "apply to this job" into a state machine. Each job is a **thread** saved in SQLite, so a review can pause today and resume tomorrow.
 
-**Staying at ₹0**
-- 5 roles × 3 locations = 15 Adzuna calls per digest → about 450 per month, under the free limit. If you add roles, remove some elsewhere.
-- Use only the scheduled jobs below. Keep OpenClaw's heartbeat off or set to a long interval.
-- Don't add a credit card anywhere. Without billing, the free tiers simply stop at the limit instead of charging you.
-
-## 3. Setup (about 1 hour)
-
-**Step 1: Copy the project**
-Put this folder at `~/job-agent` (Windows: `C:\Users\<you>\job-agent`).
-
-**Step 2: Free keys**
-1. Gemini: https://aistudio.google.com/apikey → Create API key.
-2. Adzuna: https://developer.adzuna.com → register → copy App ID and App Key.
-3. Copy `config/secrets.example.env` to `config/secrets.env` and paste the Adzuna keys.
-
-**Step 3: Connect OpenClaw**
-```bash
-openclaw onboard --auth-choice gemini-api-key        # paste Gemini key
-openclaw models set google/gemini-4-argon
-openclaw plugins install @openclaw/duckduckgo-plugin
-openclaw configure --section web                      # choose DuckDuckGo
+```mermaid
+flowchart TD
+    S([start]) --> P[load_profile] --> F[fetch_job] --> R{job readable?}
+    R -- no --> X([stop: ask for job text])
+    R -- yes --> D{already applied?}
+    D -- yes --> Y([stop])
+    D -- no --> FIT[assess_fit<br/>prompt fit_v2]
+    FIT -- Stretch --> GATE[/fit_gate: continue?/]
+    GATE -- no --> Y
+    GATE -- yes --> DR
+    FIT -- Strong / Possible --> DR[draft_application]
+    DR --> CC[claims_check<br/>every claim vs resume]
+    CC -- unsupported claim --> DR
+    CC --> IR[independent_review<br/>different model]
+    IR -- high-severity issue --> DR
+    IR --> HR[/human_review:<br/>approve · edit · reject/]
+    HR -- edit --> DR
+    HR -- approve, email job --> EM[send_email<br/>Applied with Gmail proof]
+    HR -- approve, career page --> SL[save_shortlist<br/>ready-to-paste package]
+    HR -- reject --> Y
 ```
 
-**Step 4: Telegram**
-```bash
-# In Telegram: @BotFather → /newbot → copy token
-openclaw channels add --channel telegram --token <BOT_TOKEN>
-openclaw channels status --probe
-# Send "hi" to your bot, then:
-openclaw pairing list telegram
-openclaw pairing approve telegram <CODE>
-```
-
-**Step 5: Install the skills**
-Windows: `powershell -ExecutionPolicy Bypass -File scripts\install_skills.ps1` (fills in your Python and folder paths), then `openclaw gateway restart`.
-Mac/Linux: copy the folders in `skills/` into `~/.openclaw/skills/`. Check with `openclaw skills list`.
-
-**Step 6: Test the scripts on their own**
-```bash
-cd ~/job-agent/scripts
-python3 job_search.py --mock      # offline test, no key needed
-python3 job_search.py             # real jobs from Adzuna
-python3 tracker.py stats
-```
-On Windows use `python` instead of `python3`. After `--mock`, delete `data/job_agent.db` so test data doesn't mix with real data.
-
-**Step 7: Add your resume**
-Paste your resume text into `config/resume.md` (used by jd-matcher).
-
-**Step 8: Create the scheduled jobs**
-Send these to your bot on Telegram (OpenClaw creates its own scheduled jobs from chat):
-1. "Create a scheduled job every day at 8:00 AM Asia/Kolkata: use the job-search skill and send me the digest here."
-2. "Create a scheduled job every day at 6:00 PM Asia/Kolkata: run tracker followups; only message me if something is due."
-3. "Create a scheduled job every Sunday at 7:00 PM Asia/Kolkata: send my weekly job-hunt summary using the job-tracker skill."
-
-Check them with `openclaw cron list` (newer versions may call this `openclaw automations list`).
-
-## 4. Daily use (from Telegram)
-
-| You send | What happens |
+| LangGraph concept | Used for |
 |---|---|
-| `any new jobs?` | Fresh ranked list |
-| `match 2` | Fit score + missing skills + tailored bullets for job 2 |
-| `applied 2` / `applied to HCL, GenAI Engineer (Naukri)` | Saved to tracker |
-| `HCL update: interview R1 Monday` | Status updated |
-| `tell me about Mouritech` | Short company brief + questions to ask |
-| `apply 3` | Tailored answers + cover note (career page) or an email draft with resume (email jobs) |
-| `yes 3` | Sends the approved email draft (proof in Gmail Sent) |
-| `done 3` | Marks a job you applied to yourself as Applied |
-| `prep me for Infosys` | 5-question mock interview with scores |
-| `quiz me on RAG` | Quick revision |
-| `debrief Infosys` | Saves interview questions + lessons |
-| `weekly summary` | Stats + follow-ups |
-| `also search for "AI Product Analyst" roles` | Updates profile.json |
+| Typed state | job, fit, draft, claims, review, decision, status, step log |
+| Conditional edges | duplicate check, fit routing, email vs career-page path |
+| Cycle | self-correction: redraft when a claim isn't backed by the resume or the reviewer finds a serious issue (max 2 tries) |
+| Interrupts | pause for my decision on Stretch roles and on every final draft |
+| Checkpointer | SQLite persistence per job thread — stop and resume across sessions |
+| Maker-checker | the reviewer uses a different model and prompt than the drafter |
 
-## 5. Roadmap (room to grow)
+**Real run (Twilio, ML Engineer L3):** fit = Stretch → I chose to continue → draft v1 had 1 unsupported claim → the loop rewrote it (6/6 supported) → independent review 9/10 → approved → shortlisted with an application package.
 
-**Phase 2: still ₹0**
-- Read job-alert emails (Naukri / LinkedIn / Indeed alerts) from Gmail through an email skill, so those jobs come in without scraping.
-- n8n webhook: each new application also goes to a Google Sheet (n8n self-hosted is free).
-- Add more free job sources (for example Remotive or Arbeitnow for remote roles) as extra functions in `job_search.py`.
-- Voice notes: answer mock-interview questions by voice on Telegram.
-- Backup model: a second free key (for example Groq with a Llama model) as fallback when Gemini's daily limit is reached.
+## 3. Evaluation
 
-**Phase 3: optional paid upgrades (only if needed)**
-- Stronger model (Claude / OpenAI API, pay-as-you-go with a monthly cap) for deeper mock interviews and resume writing. Gemini stays as a cheap fallback.
-- Run 24×7 on a small cloud server instead of the laptop.
-- Multi-agent setup: separate "Scout" (jobs), "Coach" (interviews) and "Writer" (resume/cover notes) agents.
-- Dashboard web page for the tracker.
+### Fit labelling: 50% → 92%
 
-## 6. Lessons learned (good interview material)
-- **LLMs take shortcuts on multi-step tasks.** On the free model, the agent reported "Applied" without opening a browser, and returned job links that were 404s. Fix: move facts and actions into deterministic code; let the LLM only write and decide.
-- **Approval gates beat autonomy for irreversible actions.** Sending an application can't be undone, so the agent drafts and the human approves.
-- **Free tiers have real limits.** Each agent turn sends ~15-20K tokens of instructions; lower effort settings and scheduled (not chatty) use keep it at ₹0.
+`scripts/eval_fit.py` compares the LLM's Strong / Possible / Stretch labels with my own labels on 60 real jobs (`data/eval/eval_set.csv`) and reports accuracy, a confusion matrix, precision/recall and every mismatch.
 
-## 7. Interview pitch (30 seconds)
+| Prompt | Accuracy | What changed |
+|---|---|---|
+| `fit_v1` | **50%** | Raw resume pasted in. The model read the resume headline as fact and treated the *job title* as the candidate's skills, so it labelled most AI jobs "Strong" (Strong precision 19%). |
+| `fit_v2` | **92%** | Explicit candidate facts + ordered decision rules ("check Stretch first; Strong only if the core of the job matches what the candidate has done; when unsure, choose Possible"). |
 
-"I built a personal AI job-hunt agent on OpenClaw. It runs on a schedule, pulls jobs from a jobs API, scores them against a configurable profile, removes duplicates in SQLite, and sends a digest to Telegram. I wrote four custom skills: job search, application tracking, JD-to-resume matching and interview coaching. A key design choice was letting scripts handle the facts and the LLM handle the language, so it can't hallucinate job listings. It runs at zero cost on free tiers, and the model is swappable through config."
+The daily digest now uses `fit_v2`. Run history: `data/eval/history.csv`.
 
-## 8. Folder structure
+### Embeddings vs LLM judgement
+
+`scripts/semantic.py` embeds resume chunks and job descriptions (`gemini-embedding-001`) and scores them by cosine similarity.
+
+| | Embeddings | LLM + rules (fit_v2) |
+|---|---|---|
+| Mean similarity, Strong / Possible / Stretch | 0.683 / 0.671 / 0.655 | — |
+| Ranking quality (better-fit job scored higher) | 71% | — |
+| 3-label accuracy | 65% (thresholds fitted on the same data) | **92%** |
+
+**Conclusion:** similarity captures *topic* but not *seniority or requirements* ("Director, 15 years Java" still looks related to a leadership-heavy resume). Embeddings work as a cheap pre-filter; the LLM with rules is the judge. Chunking by section headings was essential — a PDF-pasted resume first came out as a single chunk.
+
+## 4. Safety and guardrails
+
+| Layer | Controls |
+|---|---|
+| Access | Telegram pairing (owner only) · dashboard on 127.0.0.1 · token auth |
+| Permission | "Ask me" mode — unknown commands need Allow / Deny on my phone, with an audit trail |
+| Instructions | Never guess URLs · claims check against the resume · max 5 applications/day · fake-job warning |
+| Code guards | Duplicate block · daily cap · IMAP read-only · "Applied" only on SMTP success |
+| Data & money | Secrets in a git-ignored file with app passwords · paid tier (no training on data) · prepaid credit with a monthly spend cap |
+
+## 5. Lessons learned
+
+- **Agents report success they didn't achieve.** The agent said "Applied" without opening a form, and later "Updated skill wording" when the file was unchanged. → Irreversible actions and status changes are done by code, and I verify with commands, not the agent's word.
+- **LLMs invent plausible links.** Job URLs from web search returned 404. → All jobs now come from official job-board APIs.
+- **Give an agent full access and it improvises.** It wrote 12 of its own workaround scripts instead of using mine. → Archived them, switched to "Ask me" permissions, and made one entry command (`digest.py`) for the digest.
+- **Context decides judgement.** Prompt v1 confused the job title with the candidate. → Explicit facts and ordered rules took accuracy from 50% to 92%.
+- **Self-checks are not enough (maker-checker).** Like a coding agent whose own tests pass while a reviewer still finds a bug, my draft passed its own claims check but the independent reviewer still improved it.
+- **Measure before you trust.** A labelled evaluation set turned "the labels feel off" into a number I could improve.
+
+## 6. Setup
+
+**Requirements:** Windows/Mac/Linux, Python 3.11+, Node.js, [OpenClaw](https://docs.openclaw.ai), a Telegram account.
+
+1. **Copy the project** to `~/job-agent` (Windows: `C:\Users\<you>\job-agent`).
+2. **Keys** — copy `config/secrets.example.env` to `config/secrets.env` and fill in:
+   Gemini API key (aistudio.google.com/apikey), Adzuna App ID + Key (developer.adzuna.com), and a Gmail address + App Password for reading and sending job emails.
+3. **Your details** — create `config/applicant.md` (contact, notice period, etc.), `config/resume.md` (resume text) and `config/resume.pdf`. All three are git-ignored.
+4. **Connect OpenClaw**
+   ```bash
+   openclaw onboard                       # choose Google → Gemini API key
+   openclaw models set google/gemini-2.5-flash
+   ```
+5. **Telegram**
+   ```bash
+   openclaw channels add --channel telegram --token "<token from @BotFather>"
+   openclaw pairing approve telegram <CODE>   # code from the bot's first reply
+   ```
+6. **Install the skills** — Windows: `powershell -ExecutionPolicy Bypass -File scripts\install_skills.ps1`, then `openclaw gateway restart`. Mac/Linux: copy `skills/*` into `~/.openclaw/skills/`.
+7. **LangGraph (optional)** — `pip install langgraph langgraph-checkpoint-sqlite`
+8. **Schedules** — ask the bot to create the 8 AM digest, 6 PM follow-up check and Sunday summary; check with `openclaw automations list --all`.
+
+## 7. Usage
+
+**On Telegram**
+
+| Send | Result |
+|---|---|
+| `any new jobs?` | Digest: Gmail first, then ranked jobs with fit labels and real links |
+| `match 3` | Fit check, matching and missing skills, tailored bullets |
+| `apply 3` | Career page → ready-to-paste answers + cover note. Email job → draft with resume attached |
+| `yes 3` | Sends the approved email (proof in Gmail Sent) |
+| `done 3` | Marks a job I applied to on the website as Applied |
+| `prep me for <company>` / `quiz me on RAG` | Mock interview / revision |
+| `weekly summary` | Applications, statuses, follow-ups due |
+
+**From the terminal**
+
+```bash
+python scripts/digest.py                                  # all 3 sources
+python scripts/apply_graph.py start --url "<job link>" --thread job1 --no-send
+python scripts/apply_graph.py resume --thread job1 --action approve
+python scripts/apply_graph.py graph                       # Mermaid diagram of the graph
+python scripts/eval_fit.py run --prompt fit_v2            # evaluate a prompt
+python scripts/semantic.py eval                           # evaluate embeddings
+python scripts/tracker.py list
+```
+
+## 8. Roadmap
+
+- Fetch full job descriptions for career-board jobs (25 of 60 evaluation jobs had titles only)
+- Edge-case tests (empty tracker, missing descriptions, noreply emails, duplicates)
+- Parse Naukri / LinkedIn alert emails into individual jobs
+- Recruiter-reply tracking and interview calendar invites
+- Multi-agent version (Scout · Writer · Coach) and a metrics dashboard
+
+## 9. Folder structure
+
 ```
 job-agent/
-├── README.md
 ├── config/
-│   ├── profile.json              # what to search for (edit freely)
-│   ├── secrets.example.env       # copy to secrets.env (never commit)
-│   ├── openclaw-settings.json5   # reference settings
-│   ├── ats_companies.json        # company career boards to scan (edit freely)
-│   ├── applicant.md              # you create this (private)
-│   ├── resume.md / resume.pdf    # you add these (private)
+│   ├── profile.json            # roles, cities, keywords
+│   ├── ats_companies.json      # company career boards to scan
+│   ├── secrets.example.env     # copy to secrets.env (git-ignored)
+│   └── applicant.md, resume.md, resume.pdf   # private, git-ignored
+├── prompts/
+│   ├── fit_v1.txt              # baseline prompt (50%)
+│   └── fit_v2.txt              # facts + ordered rules (92%)
 ├── scripts/
+│   ├── digest.py               # one command: Gmail + career boards + Adzuna
+│   ├── gmail_jobs.py           # read-only Gmail job emails
+│   ├── ats_search.py           # Greenhouse / Lever / Ashby APIs
+│   ├── job_search.py           # Adzuna API, parallel queries
+│   ├── send_email.py           # draft → approve → send, Applied on proof
+│   ├── tracker.py              # SQLite application tracker
+│   ├── apply_graph.py          # LangGraph apply flow
+│   ├── llm.py                  # Gemini JSON helper
+│   ├── eval_fit.py             # evaluation harness
+│   ├── semantic.py             # embeddings fit score
 │   ├── common.py
-│   ├── job_search.py
-│   ├── ats_search.py
-│   ├── send_email.py
-│   ├── gmail_jobs.py
-│   ├── tracker.py
 │   └── install_skills.ps1
-├── skills/
-│   ├── job-search/SKILL.md
-│   ├── job-tracker/SKILL.md
-│   ├── apply-assist/SKILL.md
-│   ├── interview-coach/SKILL.md
-│   └── jd-matcher/SKILL.md
-└── data/                         # SQLite database (created automatically, not committed)
+├── skills/                     # OpenClaw skills (SKILL.md each)
+│   ├── job-search · apply-assist · job-tracker · jd-matcher · interview-coach
+└── data/
+    └── eval/                   # labelled evaluation set + run history
 ```
+
+---
+
+Built by **Rajasekhar Reddy Chereddy** — [github.com/rajasekharc87](https://github.com/rajasekharc87)

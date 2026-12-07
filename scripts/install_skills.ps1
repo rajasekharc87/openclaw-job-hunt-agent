@@ -15,6 +15,7 @@ Get-ChildItem "$root\skills" -Directory | ForEach-Object {
   $t = $t.Replace('python3 ~/job-agent/scripts/', "$Python $root\scripts\")
   $t = $t.Replace('~/job-agent/config/', "$root\config\")
   $t = $t.Replace('~/job-agent/scripts/', "$root\scripts\")
+  $t = $t.Replace('~/job-agent/prompts/', "$root\prompts\")
   $out = Join-Path $dest $_.Name
   New-Item -ItemType Directory -Force $out | Out-Null
   [IO.File]::WriteAllText((Join-Path $out "SKILL.md"), $t)   # UTF-8 without BOM

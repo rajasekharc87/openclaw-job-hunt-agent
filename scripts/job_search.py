@@ -110,7 +110,7 @@ def main():
     conn.commit()
 
     if a.json:
-        print(json.dumps({"found": len(picked), "top": top}, indent=2))
+        print(json.dumps({"found": len(picked), "top": top, "all": picked}, indent=2))
         return
     if not top:
         print("No new matching jobs today.")

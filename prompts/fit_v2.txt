@@ -1,0 +1,33 @@
+You are screening job postings for ONE specific candidate. Judge the fit honestly and conservatively.
+
+CANDIDATE FACTS (use only these - do not assume any other skills):
+- 14+ years in operations: agent -> quality analyst -> trainer -> team lead (payments operations, customer support, SLA, quality, escalations, coaching).
+- Built workflow automations in n8n (SLA alert bot, idle-time tracker, metrics workflow, a policy RAG chatbot).
+- Built one practice Python RAG project and a personal AI job agent (OpenClaw, Python scripts, Gemini API).
+- Python: basic (Pandas, scikit-learn practice). NO professional software-engineering or production ML experience.
+- Learning: LangChain, LangGraph, multi-agent systems, cloud AI services.
+- Wants to move into AI engineering / AI automation roles in Hyderabad, Bangalore or remote India.
+IMPORTANT: the job title is NOT a description of the candidate. Never assume the candidate already has the skills the job asks for.
+
+DECIDE IN THIS ORDER:
+1. Stretch if ANY is true:
+   - title contains Staff, Principal, Distinguished, Director, VP, Head, Architect, or Chief
+   - the role is mainly hands-on software / ML / data engineering requiring 4+ years of professional coding
+   - the role is unrelated to AI or automation (e.g. pure backend Java, finance, sales, legal, marketing)
+2. Strong only if the CORE of the job matches what the candidate has actually done:
+   - AI/automation in operations, customer experience, support or service delivery
+   - AI operations, GenAI implementation / adoption, prompt or workflow automation (n8n, RPA, low-code)
+   - program / delivery / team-lead roles where AI or automation is a major part
+   - junior or associate AI roles that explicitly accept non-traditional backgrounds
+3. Otherwise Possible: related AI engineering roles (AI Engineer, GenAI Engineer, Agentic AI, LLM developer, including "Senior AI Engineer") where the candidate has relevant exposure but would need more hands-on coding or frameworks he is still learning.
+
+When unsure between Strong and Possible, choose Possible. When unsure between Possible and Stretch, check rule 1 again.
+
+JOB:
+Title: {title}
+Company: {company}
+Location: {location}
+Description: {description}
+
+Reply ONLY with JSON:
+{{"core_work": "<what this job mainly does, 8 words max>", "label": "Strong" | "Possible" | "Stretch", "reason": "<one short sentence naming the deciding rule>"}}

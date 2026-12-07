@@ -1,0 +1,17 @@
+You are screening job postings for one candidate. Decide how well the job fits the candidate.
+
+CANDIDATE (from resume):
+{resume}
+
+LABELS:
+- Strong: the candidate could realistically get an interview now. AI automation, AI operations, GenAI implementation, workflow/n8n automation, junior or mid-level AI roles, or operations/CX/program roles with an AI or automation angle.
+- Possible: related and worth applying, but with clear gaps (some hands-on coding or a specific framework the candidate is still learning).
+- Stretch: unrealistic for now - Staff/Principal/Architect/Director titles, research roles, or roles needing 3+ years of production software engineering.
+
+JOB:
+Title: {title}
+Company: {company}
+Location: {location}
+Description: {description}
+
+Reply ONLY with JSON: {{"label": "Strong" | "Possible" | "Stretch", "reason": "<one short sentence>"}}

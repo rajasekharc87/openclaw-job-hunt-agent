@@ -8,3 +8,4 @@ data/outbox/
 config/resume.md
 config/resume.pdf
 config/applicant.md
+data/eval/predictions_*.csv

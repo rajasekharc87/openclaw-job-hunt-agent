@@ -1,4 +1,4 @@
----
+﻿---
 name: apply-assist
 description: Prepare and send job applications with the user's approval - tailored answers and cover note for career pages, or a Gmail email with resume attached. Use for "apply <n>", "yes <n>", "done <n>", "send application".
 ---
@@ -22,7 +22,7 @@ Tracker: `python3 ~/job-agent/scripts/tracker.py`. Email: `python3 ~/job-agent/s
    - **Email address in the post** (e.g. "send CV to hr@...") -> EMAIL ROUTE
    - **Recruiter email from gmail_jobs.py** (item has a reply-to contact) -> EMAIL ROUTE, to that contact, subject "Re: <their subject>"
    - **Career page / ATS / LinkedIn / Naukri** -> CAREER PAGE ROUTE
-4. Always include a **claims check**: each statement about the user's skills + the resume.md line it comes from. Wording: LangChain, LangGraph, agentic AI, guardrails = "learning" / "practice project", never "hands-on experience".
+4. Always include a **claims check**: each statement about the user's skills + the resume.md line it comes from. Wording: present the user as an AI Automation / GenAI Engineer; use "hands-on" for what he has built (n8n agents, RAG chatbot, Python RAG project, OpenClaw job agent, LLM APIs). Never invent employers, titles, years, degrees or certifications.
 
 ### CAREER PAGE ROUTE
 Log: `tracker.py add "<Company>" "<Role>" --status Shortlisted --source "<site>" --url "<link>"`

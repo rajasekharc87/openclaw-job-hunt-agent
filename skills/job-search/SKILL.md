@@ -16,7 +16,7 @@ Every job and link you show MUST come from the output of the two scripts below (
    - **Jobs**: one numbered list across career boards + Adzuna, max 8, career-board jobs first:
      `<n>. <Title> - <Company> (<Location>) - Fit: Strong/Possible/Stretch - <one-line reason> - <link exactly as printed>`
    - If a section shows "[SOURCE FAILED: ...]", say which source failed. Never fill the gap with other results.
-3. Fit labels: Senior/Staff/Lead/Principal/Architect titles or 3+ years production coding = Stretch. AI automation, AI ops, GenAI implementation, n8n/workflow, junior/mid AI roles = Strong or Possible.
+3. Fit labels: read `~/job-agent/prompts/fit_v2.txt` and apply its CANDIDATE FACTS and "DECIDE IN THIS ORDER" rules exactly to every job (this prompt matched the user's own judgement on 92% of a 60-job evaluation set). Never label from the job title alone.
 4. Number Gmail recruiter emails too (continue the numbering) so "apply <n>" works for them.
 5. End with: "Reply 'match <n>' to check fit or 'apply <n>' to prepare the application."
 

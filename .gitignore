@@ -11,3 +11,4 @@ config/applicant.md
 data/eval/predictions_*.csv
 data/embeddings/
 data/applications/
+data/watchdog.log

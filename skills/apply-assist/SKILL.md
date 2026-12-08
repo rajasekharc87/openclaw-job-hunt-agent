@@ -1,4 +1,4 @@
-﻿---
+---
 name: apply-assist
 description: Prepare and send job applications with the user's approval - tailored answers and cover note for career pages, or a Gmail email with resume attached. Use for "apply <n>", "yes <n>", "done <n>", "send application".
 ---
@@ -19,6 +19,7 @@ Tracker: `python3 ~/job-agent/scripts/tracker.py`. Email: `python3 ~/job-agent/s
 1. Read applicant.md and resume.md. If applicant.md is empty or has `< >` placeholders, stop and ask.
 2. Check the tracker for the same company + role. If already Applied, say so and stop.
 3. `web_fetch` the job link from the digest (never a guessed URL). Find the role requirements and how to apply:
+   - **The user gave an email address** ("apply 1 to hr@company.com", "email it to ...") -> EMAIL ROUTE to that address
    - **Email address in the post** (e.g. "send CV to hr@...") -> EMAIL ROUTE
    - **Recruiter email from gmail_jobs.py** (item has a reply-to contact) -> EMAIL ROUTE, to that contact, subject "Re: <their subject>"
    - **Career page / ATS / LinkedIn / Naukri** -> CAREER PAGE ROUTE
@@ -28,17 +29,16 @@ Tracker: `python3 ~/job-agent/scripts/tracker.py`. Email: `python3 ~/job-agent/s
 Log: `tracker.py add "<Company>" "<Role>" --status Shortlisted --source "<site>" --url "<link>"`
 Send the user, ready to copy-paste:
 - the apply link (exactly from the digest)
-- answers to likely form fields from applicant.md (name, email, phone, notice, CTC, location, links)
 - 3 tailored resume bullets (only facts from resume.md)
-- a 120-word cover note
-- answers to 2-3 likely screening questions
-End with: "Apply on the site, then reply 'done <n>'. Status: Shortlisted"
+- a 120-word cover note, ending with the "Email signature (use exactly)" block from applicant.md copied word for word (plus the Signature P.S. for AI / agent / automation roles). Never invent a title, placeholder or P.S. text
+Do NOT include screening questions or form-field answers unless the user asks ("screening <n>" / "form answers <n>").
+End with: "No recruiter email found, so this can't be emailed. Apply on the site, or reply 'apply <n> to <recruiter email>' to send it by email. Then reply 'done <n>'. Status: Shortlisted"
 
 ### EMAIL ROUTE
 1. Log as Shortlisted (as above, --source Email).
 2. Create a draft (this sends nothing):
-   `send_email.py draft --company "<Company>" --role "<Role>" --to "<email from the post>" --subject "Application for <Role> - Rajasekhar Reddy Chereddy" --body "<120-word cover note + signature with phone and email from applicant.md>"`
-3. Show the user the full draft printed by the script plus the claims check, and ask: "Send draft <id>? Reply yes <n>".
+   `send_email.py draft --company "<Company>" --role "<Role>" --to "<email from the post>" --subject "Application for <Role> - Rajasekhar Reddy Chereddy" --body "<120-word cover note, with NO sign-off, name or contact details>"` and add `--ps` for AI / GenAI / agentic / automation roles. The script adds the signature (and P.S.) from applicant.md word for word - never write a signature yourself.
+3. The script posts the EXACT draft to Telegram itself. NEVER retype, rewrite, shorten or summarise the draft or its signature in your reply. Reply only with the claims check and: "Draft <id> is posted above (sent by the script) - reply yes <id> to send." If the script output does not say "EXACT PREVIEW POSTED", paste its stdout inside a code block exactly as printed, with no changes.
 4. Only after the user replies "yes <n>": `send_email.py send <id>`. Report the script's output word for word. If it printed an error, report the error - status stays Shortlisted.
 
 ## "done <n>" / "applied <n>"

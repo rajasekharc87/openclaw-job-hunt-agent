@@ -15,6 +15,7 @@ Usage:
 """
 import argparse
 import json
+import re
 import smtplib
 import sys
 import uuid
@@ -27,6 +28,65 @@ from common import CONFIG_DIR, DATA_DIR, db, load_secrets
 
 OUTBOX = DATA_DIR / "outbox"
 MAX_PER_DAY = 5
+
+
+def signature(with_ps):
+    """Signature comes from applicant.md word for word - the LLM never writes it."""
+    lines = (CONFIG_DIR / "applicant.md").read_text(encoding="utf-8").splitlines()
+    sig, ps, grab = [], "", False
+    for line in lines:
+        low = line.lower()
+        if low.startswith("email signature"):
+            grab = True
+            continue
+        if grab:
+            if not line.strip() or (":" in line and not line.startswith(("+", "http")) and "|" not in line
+                                     and not low.startswith(("best", "regards", "thanks", "warm"))):
+                grab = False
+            else:
+                sig.append(line.rstrip())
+        if low.startswith("signature p.s."):
+            ps = line.split(":", 1)[1].strip()
+    if not sig:
+        sys.exit('applicant.md has no "Email signature (use exactly):" block. Add it first.')
+    if any("<" in x and ">" in x for x in sig):
+        sys.exit("The email signature in applicant.md still has <placeholders>. Fill them first.")
+    out = "\n".join(sig)
+    if with_ps and ps:
+        out += "\n\n" + ps
+    return out
+
+
+def strip_llm_signoff(body):
+    body = body.replace("\\r\\n", "\n").replace("\\n", "\n")  # FIX_LITERAL_NEWLINES
+    """Drop any sign-off the LLM added, so the real signature is not duplicated."""
+    cut = re.split(r"\n\s*(best regards|kind regards|regards|warm regards|thanks and regards|sincerely)[,!]?\s*\n",
+                   body, maxsplit=1, flags=re.I)
+    return cut[0].rstrip()
+
+
+def notify_telegram(text):
+    """Post text to the user's Telegram straight from code (exact, not retyped by the LLM).
+    Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in config/secrets.env; silently skipped if missing."""
+    s = load_secrets()
+    token, chat = s.get("TELEGRAM_BOT_TOKEN"), s.get("TELEGRAM_CHAT_ID")
+    if not token or not chat:
+        return False
+    import urllib.parse, urllib.request
+    data = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000], "disable_web_page_preview": "true"}).encode()
+    try:
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=20):
+            return True
+    except Exception as e:
+        print(f"(Telegram preview not sent: {e})")
+        return False
+
+
+def preview_text(d):
+    return (f"EMAIL DRAFT {d['id']} (exact text that will be sent)\n"
+            f"To: {d['to']}\nSubject: {d['subject']}\nAttachment: resume.pdf\n"
+            f"----------------------------------------\n{d['body']}\n"
+            f"----------------------------------------\nReply \"yes {d['id']}\" to send, or \"no\" to cancel.")
 
 
 def draft_path(did):
@@ -47,6 +107,7 @@ def main():
         p.add_argument(f"--{f}", required=True)
     p.add_argument("--body"); p.add_argument("--body-file")
     p.add_argument("--attach", default=str(CONFIG_DIR / "resume.pdf"))
+    p.add_argument("--ps", action="store_true", help="add the Signature P.S. (AI / agent / automation roles)")
     p = sp.add_parser("show"); p.add_argument("id")
     p = sp.add_parser("send"); p.add_argument("id"); p.add_argument("--dry-run", action="store_true")
     sp.add_parser("list")
@@ -57,11 +118,16 @@ def main():
         body = a.body if a.body else open(a.body_file, encoding="utf-8").read() if a.body_file else None
         if not body:
             sys.exit("Give --body or --body-file")
+        body = strip_llm_signoff(body) + "\n\n" + signature(a.ps)
         d = dict(id=uuid.uuid4().hex[:6], company=a.company, role=a.role, to=a.to,
                  subject=a.subject, body=body, attach=a.attach, status="draft")
         draft_path(d["id"]).write_text(json.dumps(d, indent=2), encoding="utf-8")
         show(d)
+        sent_preview = notify_telegram(preview_text(d))
         print(f"\nDRAFT SAVED. Nothing sent. To send after user approval: send_email.py send {d['id']}")
+        if sent_preview:
+            print("EXACT PREVIEW POSTED TO TELEGRAM BY THE SCRIPT. Do not retype or summarise the draft; "
+                  f"just tell the user: 'Draft {d['id']} is above - reply yes {d['id']} to send.'")
 
     elif a.cmd == "show":
         show(json.loads(draft_path(a.id).read_text(encoding="utf-8")))
@@ -121,6 +187,7 @@ def main():
                          (d["company"], d["role"], note))
         conn.commit()
         print(f"SENT. Proof: {msg['Message-ID']} (also in your Gmail 'Sent' folder). Tracker updated to Applied.")
+        notify_telegram(f"SENT: {d['company']} - {d['role']} to {d['to']}\nProof: {msg['Message-ID']}\nTracker: Applied")
 
 
 if __name__ == "__main__":

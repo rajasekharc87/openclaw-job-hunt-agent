@@ -142,7 +142,7 @@ NEVER invent employers, job titles, years, degrees, certifications or skills not
 APPLICANT DETAILS:\n{state['applicant']}\n\nRESUME:\n{state['resume']}\n
 JOB ({state['role']} at {state['company']}):\n{state['job_text'][:5000]}\n
 {('REVISION FEEDBACK - fix these: ' + fb) if fb else ''}
-Reply JSON: {{"subject": str, "cover_note": "120-160 words, signed with name, phone and email from applicant details",
+Reply JSON: {{"subject": str, "cover_note": "120-160 words, ending BEFORE any sign-off (no 'Best regards', no name, no contact details - the signature is added by code)",
 "bullets": [3 tailored resume bullets], "screening_answers": {{"question": "answer", ...}} (2-3 likely questions)}}"""
     draft = ask_json(prompt, mock_answer={"subject": "Application - GenAI Engineer - Mock", "cover_note": "Dear team, ...",
                                           "bullets": ["Built n8n agents", "Built RAG chatbot", "Built job agent"],
@@ -214,7 +214,9 @@ def send_email_node(state: ApplyState):
     d = state["draft"]
     py = sys.executable
     out = subprocess.run([py, str(HERE / "send_email.py"), "draft", "--company", state["company"], "--role", state["role"],
-                          "--to", state["recruiter_email"], "--subject", d["subject"], "--body", d["cover_note"]],
+                          "--to", state["recruiter_email"], "--subject", d["subject"], "--body", d["cover_note"]]
+                         + (["--ps"] if re.search(r"\b(ai|genai|gen ai|agent|agentic|automation|llm|ml|machine learning)\b",
+                                                  state["role"], re.I) else []),
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     m = re.search(r"send_email\.py send (\w+)", out.stdout)
     if not m:

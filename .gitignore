@@ -12,3 +12,10 @@ data/eval/predictions_*.csv
 data/embeddings/
 data/applications/
 data/watchdog.log
+
+# ID / HR documents - NEVER commit
+config/documents/
+config/*.pdf
+config/*.jpg
+config/*.jpeg
+config/*.png

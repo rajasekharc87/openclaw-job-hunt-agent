@@ -15,6 +15,7 @@ Usage:
 """
 import argparse
 import json
+import mimetypes
 import re
 import smtplib
 import sys
@@ -99,6 +100,31 @@ def check_no_pay_numbers(body):
                  "applicant.md). Nothing was drafted.")
 
 
+# ID / HR documents live in config/documents/ (git-ignored). Attached ONLY when the user asks.
+DOCS_DIR = CONFIG_DIR / "documents"
+DOC_KEYS = {"relieving": ("reliev",), "pan": ("pan",), "aadhaar": ("aadhaar", "aadhar")}
+PERSONAL_DOMAINS = ("gmail.com", "yahoo.", "outlook.", "hotmail.", "rediffmail.", "live.", "icloud.", "proton")
+
+
+def find_docs(keys, to, allow_personal):
+    """Map --docs keys (relieving,pan,aadhaar) to exactly one file each in config/documents/."""
+    domain = to.split("@")[-1].lower()
+    if any(domain.startswith(x) or domain == x for x in PERSONAL_DOMAINS) and not allow_personal:
+        sys.exit(f"BLOCKED: ID documents go only to a company email address, not {domain}. "
+                 "Fake recruiters often ask for Aadhaar/PAN from personal mail IDs. Nothing was drafted.")
+    files = [f for f in DOCS_DIR.glob("*") if f.is_file()] if DOCS_DIR.exists() else []
+    out = []
+    for key in [k.strip().lower() for k in keys.split(",") if k.strip()]:
+        if key not in DOC_KEYS:
+            sys.exit(f"Unknown document '{key}'. Use: {', '.join(DOC_KEYS)}")
+        hits = [f for f in files if any(w in f.name.lower() for w in DOC_KEYS[key])]
+        if len(hits) != 1:
+            sys.exit(f"Need exactly one file for '{key}' in config/documents/, found {len(hits)}: "
+                     f"{[h.name for h in hits]}")
+        out.append(str(hits[0]))
+    return out
+
+
 def notify_telegram(text):
     """Post text to the user's Telegram straight from code (exact, not retyped by the LLM).
     Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in config/secrets.env; silently skipped if missing."""
@@ -117,10 +143,15 @@ def notify_telegram(text):
 
 
 def preview_text(d):
+    docs = d.get("docs", [])
+    att = "resume.pdf" + "".join(", " + Path(x).name for x in docs)
+    warn = (f"\n⚠ CONTAINS ID / HR DOCUMENTS: {', '.join(Path(x).name for x in docs)}" if docs else "")
+    reply = (f"Reply \"yes {d['id']} docs\" to send WITH these documents, or \"no\" to cancel."
+             if docs else f"Reply \"yes {d['id']}\" to send, or \"no\" to cancel.")
     return (f"EMAIL DRAFT {d['id']} (exact text that will be sent)\n"
-            f"To: {d['to']}\nSubject: {d['subject']}\nAttachment: resume.pdf\n"
+            f"To: {d['to']}\nSubject: {d['subject']}\nAttachments: {att}{warn}\n"
             f"----------------------------------------\n{d['body']}\n"
-            f"----------------------------------------\nReply \"yes {d['id']}\" to send, or \"no\" to cancel.")
+            f"----------------------------------------\n{reply}")
 
 
 def draft_path(did):
@@ -129,7 +160,10 @@ def draft_path(did):
 
 def show(d):
     print(f"Draft {d['id']}  |  {d['company']} - {d['role']}")
-    print(f"To: {d['to']}\nSubject: {d['subject']}\nAttachment: {d['attach']}\n")
+    print(f"To: {d['to']}\nSubject: {d['subject']}\nAttachment: {d['attach']}")
+    for x in d.get("docs", []):
+        print(f"Attachment (ID/HR document): {x}")
+    print()
     print(d["body"])
 
 
@@ -144,8 +178,12 @@ def main():
     p.add_argument("--ps", action="store_true", help="add the Signature P.S. (AI / agent / automation roles)")
     p.add_argument("--details", action="store_true",
                    help="add the 'Candidate details' block (CTC, notice period, location) from applicant.md")
+    p.add_argument("--docs", help="ONLY when the user asks: comma list of relieving,pan,aadhaar from config/documents/")
+    p.add_argument("--allow-personal-email", action="store_true",
+                   help="allow --docs to a gmail/yahoo/... address (only if the user explicitly says so)")
     p = sp.add_parser("show"); p.add_argument("id")
     p = sp.add_parser("send"); p.add_argument("id"); p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--confirm-docs", action="store_true", help="required when the draft has ID/HR documents")
     sp.add_parser("list")
     a = ap.parse_args()
     OUTBOX.mkdir(parents=True, exist_ok=True)
@@ -159,15 +197,17 @@ def main():
         if a.details:
             body += "\n\nMy details:\n" + candidate_details()
         body += "\n\n" + signature(a.ps)
+        docs = find_docs(a.docs, a.to, a.allow_personal_email) if a.docs else []
         d = dict(id=uuid.uuid4().hex[:6], company=a.company, role=a.role, to=a.to,
-                 subject=a.subject, body=body, attach=a.attach, status="draft")
+                 subject=a.subject, body=body, attach=a.attach, docs=docs, status="draft")
         draft_path(d["id"]).write_text(json.dumps(d, indent=2), encoding="utf-8")
         show(d)
         sent_preview = notify_telegram(preview_text(d))
-        print(f"\nDRAFT SAVED. Nothing sent. To send after user approval: send_email.py send {d['id']}")
+        extra = " --confirm-docs  (only if the user replied 'yes " + d['id'] + " docs')" if docs else ""
+        print(f"\nDRAFT SAVED. Nothing sent. To send after user approval: send_email.py send {d['id']}{extra}")
         if sent_preview:
             print("EXACT PREVIEW POSTED TO TELEGRAM BY THE SCRIPT. Do not retype or summarise the draft; "
-                  f"just tell the user: 'Draft {d['id']} is above - reply yes {d['id']} to send.'")
+                  f"just tell the user: 'Draft {d['id']} is above - reply yes {d['id']}{' docs' if docs else ''} to send.'")
 
     elif a.cmd == "show":
         show(json.loads(draft_path(a.id).read_text(encoding="utf-8")))
@@ -184,6 +224,9 @@ def main():
         d = json.loads(path.read_text(encoding="utf-8"))
         if d["status"] == "sent":
             sys.exit("Already sent - not sending twice.")
+        if d.get("docs") and not a.confirm_docs:
+            sys.exit("BLOCKED: this draft has ID/HR documents. Send only if the user replied "
+                     f"'yes {d['id']} docs', using --confirm-docs. Nothing sent.")
         conn = db()
         dup = conn.execute("SELECT 1 FROM applications WHERE lower(company)=lower(?) AND lower(role)=lower(?) "
                            "AND status!='Shortlisted'", (d["company"], d["role"])).fetchone()
@@ -207,6 +250,12 @@ def main():
             sys.exit(f"Attachment not found: {att}")
         name = "Rajasekhar_Resume.pdf" if att.name == "resume.pdf" else att.name
         msg.add_attachment(att.read_bytes(), maintype="application", subtype="pdf", filename=name)
+        for x in d.get("docs", []):
+            f = Path(x)
+            if not f.exists():
+                sys.exit(f"Document not found: {f}")
+            mt = (mimetypes.guess_type(f.name)[0] or "application/octet-stream").split("/")
+            msg.add_attachment(f.read_bytes(), maintype=mt[0], subtype=mt[1], filename=f.name)
         if a.dry_run:
             print(f"DRY RUN OK - would send to {d['to']} with attachment. Nothing sent.")
             return

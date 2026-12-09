@@ -14,6 +14,7 @@ Tracker: `python3 ~/job-agent/scripts/tracker.py`. Email: `python3 ~/job-agent/s
   1. `send_email.py send` printed "SENT. Proof: ..." (the script updates the tracker itself), or
   2. the user says "done <n>" / "applied <n>" after applying themselves.
 - Never write "Status: Applied" unless one of these happened. Otherwise the status is "Shortlisted".
+- NEVER write CTC, salary, expected pay, notice period or any pay number yourself - not even numbers the user typed in chat. They come only from applicant.md through `--details`. If the user gives new numbers, tell him to update "Candidate details" in applicant.md first.
 
 ## "apply <n>"
 1. Read applicant.md and resume.md. If applicant.md is empty or has `< >` placeholders, stop and ask.
@@ -37,7 +38,7 @@ End with: "No recruiter email found, so this can't be emailed. Apply on the site
 ### EMAIL ROUTE
 1. Log as Shortlisted (as above, --source Email).
 2. Create a draft (this sends nothing):
-   `send_email.py draft --company "<Company>" --role "<Role>" --to "<email from the post>" --subject "Application for <Role> - Rajasekhar Reddy Chereddy" --body "<120-word cover note, with NO sign-off, name or contact details>"` and add `--ps` for AI / GenAI / agentic / automation roles. The script adds the signature (and P.S.) from applicant.md word for word - never write a signature yourself.
+   `send_email.py draft --company "<Company>" --role "<Role>" --to "<email from the post>" --subject "Application for <Role> - Rajasekhar Reddy Chereddy" --body "<120-word cover note, with NO sign-off, name or contact details>"` and add `--ps` for AI / GenAI / agentic / automation roles. Add `--details` whenever the recruiter asks for details (CTC, notice period, location) - the script inserts them word for word. If the script prints "BLOCKED", remove the pay/notice text from --body and run it again with --details; never work around it. The script adds the signature (and P.S.) from applicant.md word for word - never write a signature yourself.
 3. The script posts the EXACT draft to Telegram itself. NEVER retype, rewrite, shorten or summarise the draft or its signature in your reply. Reply only with the claims check and: "Draft <id> is posted above (sent by the script) - reply yes <id> to send." If the script output does not say "EXACT PREVIEW POSTED", paste its stdout inside a code block exactly as printed, with no changes.
 4. Only after the user replies "yes <n>": `send_email.py send <id>`. Report the script's output word for word. If it printed an error, report the error - status stays Shortlisted.
 

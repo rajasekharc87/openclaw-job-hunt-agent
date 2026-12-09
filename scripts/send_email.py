@@ -7,7 +7,7 @@ Needs in config/secrets.env:
   GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx   (Google Account > Security > App passwords)
 
 Usage:
-  python send_email.py draft --company "Acme" --role "GenAI Engineer" --to hr@acme.com --subject "..." --body "..."
+  python send_email.py draft --company "Acme" --role "GenAI Engineer" --to hr@acme.com --subject "..." --body "..." [--ps] [--details]
   python send_email.py show <draft_id>
   python send_email.py send <draft_id>          # only after the user said "yes"
   python send_email.py send <draft_id> --dry-run
@@ -58,11 +58,45 @@ def signature(with_ps):
 
 
 def strip_llm_signoff(body):
-    body = body.replace("\\r\\n", "\n").replace("\\n", "\n")  # FIX_LITERAL_NEWLINES
     """Drop any sign-off the LLM added, so the real signature is not duplicated."""
+    body = body.replace("\\r\\n", "\n").replace("\\n", "\n")  # FIX_LITERAL_NEWLINES
     cut = re.split(r"\n\s*(best regards|kind regards|regards|warm regards|thanks and regards|sincerely)[,!]?\s*\n",
                    body, maxsplit=1, flags=re.I)
     return cut[0].rstrip()
+
+
+# Pay / notice numbers are facts: they come from applicant.md via --details, never from the LLM.
+PAY_WORDS = re.compile(r"\b(ctc|lpa|lakhs?|lacs?|salary|compensation|package|notice\s+period|inr)\b"
+                       r"|₹|\brs\.?\s*\d|\b\d+(\.\d+)?\s*l\b", re.I)
+
+
+def candidate_details():
+    """'Candidate details (use exactly):' block from applicant.md, word for word."""
+    lines = (CONFIG_DIR / "applicant.md").read_text(encoding="utf-8").splitlines()
+    out, grab = [], False
+    for line in lines:
+        if line.lower().startswith("candidate details"):
+            grab = True
+            continue
+        if grab:
+            if not line.strip():
+                if out:
+                    break
+                continue
+            out.append(line.rstrip())
+    if not out:
+        sys.exit('applicant.md has no "Candidate details (use exactly):" block. Add it first.')
+    if any("<" in x and ">" in x for x in out):
+        sys.exit("Candidate details in applicant.md still have <placeholders>. Fill them first.")
+    return "\n".join(out)
+
+
+def check_no_pay_numbers(body):
+    m = PAY_WORDS.search(body)
+    if m:
+        sys.exit(f'BLOCKED: the body mentions "{m.group(0)}". CTC, salary and notice period must not be written '
+                 "by the AI. Remove them from --body and add --details instead (the script inserts them from "
+                 "applicant.md). Nothing was drafted.")
 
 
 def notify_telegram(text):
@@ -108,6 +142,8 @@ def main():
     p.add_argument("--body"); p.add_argument("--body-file")
     p.add_argument("--attach", default=str(CONFIG_DIR / "resume.pdf"))
     p.add_argument("--ps", action="store_true", help="add the Signature P.S. (AI / agent / automation roles)")
+    p.add_argument("--details", action="store_true",
+                   help="add the 'Candidate details' block (CTC, notice period, location) from applicant.md")
     p = sp.add_parser("show"); p.add_argument("id")
     p = sp.add_parser("send"); p.add_argument("id"); p.add_argument("--dry-run", action="store_true")
     sp.add_parser("list")
@@ -118,7 +154,11 @@ def main():
         body = a.body if a.body else open(a.body_file, encoding="utf-8").read() if a.body_file else None
         if not body:
             sys.exit("Give --body or --body-file")
-        body = strip_llm_signoff(body) + "\n\n" + signature(a.ps)
+        body = strip_llm_signoff(body)
+        check_no_pay_numbers(body)
+        if a.details:
+            body += "\n\nMy details:\n" + candidate_details()
+        body += "\n\n" + signature(a.ps)
         d = dict(id=uuid.uuid4().hex[:6], company=a.company, role=a.role, to=a.to,
                  subject=a.subject, body=body, attach=a.attach, status="draft")
         draft_path(d["id"]).write_text(json.dumps(d, indent=2), encoding="utf-8")

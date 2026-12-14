@@ -31,7 +31,8 @@ JOB_SITES = r"naukri|linkedin|indeed|foundit|monster|instahyre|iimjobs|hirist|cu
 GMAIL_QUERY = ('newer_than:{d}d (job OR jobs OR opening OR opportunity OR interview OR hiring OR application '
                'OR position OR recruiter OR resume OR profile OR ' + " OR ".join(JOB_SITES.split("|")) + ")")
 CATEGORIES = [  # first match wins
-    ("Interview", r"interview|assessment|schedule a call|shortlisted|next round|coding test|hackerrank invite"),
+    ("Interview", r"interview|assessment|schedule a call|shortlisted|next round|coding test|hackerrank invite|"
+                  r"technical discussion|technical round|\bl[123]\b|scheduled (for|on)|teams meeting|zoom|google meet|meeting invit"),
     ("Rejection", r"regret|not moving forward|unfortunately|not been selected|other candidates|position has been filled"),
     ("Application update", r"application (received|submitted|status)|thank you for applying|thanks for applying|we received your application"),
     ("Recruiter", r"opportunity|opening|requirement|position|role|jd|job description|are you interested|your profile"),

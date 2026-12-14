@@ -176,12 +176,13 @@ def show(d):
 
 
 def build_message(d, user):
+    one = lambda v: " ".join(str(v or "").split())  # long headers arrive folded over lines; Gmail rejects that
     msg = EmailMessage()
-    msg["From"], msg["To"], msg["Subject"] = user, d["to"], d["subject"]
+    msg["From"], msg["To"], msg["Subject"] = user, one(d["to"]), one(d["subject"])
     msg["Message-ID"] = d.get("message_id") or make_msgid(domain="gmail.com")
     if d.get("in_reply_to"):  # keeps a reply inside the recruiter's Gmail thread
-        msg["In-Reply-To"] = d["in_reply_to"]
-        msg["References"] = (d.get("references", "") + " " + d["in_reply_to"]).strip()
+        msg["In-Reply-To"] = one(d["in_reply_to"])
+        msg["References"] = one(d.get("references", "") + " " + d["in_reply_to"])
     msg.set_content(d["body"])
     if d.get("attach"):
         att = Path(d["attach"])

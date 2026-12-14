@@ -139,7 +139,7 @@ def main():
         if not mid or conn.execute("SELECT 1 FROM reply_drafts WHERE msg_id=?", (mid,)).fetchone():
             continue
         name, sender = parseaddr(dec(msg.get("Reply-To") or msg.get("From")))
-        subject = dec(msg.get("Subject")).strip()
+        subject = " ".join(dec(msg.get("Subject")).split())  # unfold long subjects
         text = body_text(msg)
         cat = classify(sender, subject, text)
         if cat not in REPLY_CATEGORIES or not sender or NO_REPLY.search(sender) or sender.lower() == me:
@@ -175,14 +175,14 @@ def main():
             continue
         if ans.get("include_details"):
             body += "\n\nMy details:\n" + se.candidate_details()
-        body += "\n\n" + se.signature(True)
+        body += "\n\n" + se.signature(True).replace("This application was prepared", "This reply was drafted")
 
         d = dict(id=uuid.uuid4().hex[:6], kind="reply", company=ans.get("company") or name or sender,
                  role=ans.get("role") or "", to=sender,
                  subject=subject if subject.lower().startswith("re:") else f"Re: {subject}",
                  body=body, attach=str(CONFIG_DIR / "resume.pdf") if ans.get("attach_resume") else "",
                  docs=[], status="draft", message_id=make_msgid(domain="gmail.com"), created_on=str(date.today()),
-                 in_reply_to=mid, references=(msg.get("References") or "").strip(),
+                 in_reply_to=" ".join(mid.split()), references=" ".join((msg.get("References") or "").split()),
                  mark_applied=bool(ans.get("attach_resume") and cat == "Recruiter" and ans.get("role")))
 
         notes = ans.get("notes_for_user", "").strip()
@@ -196,6 +196,7 @@ def main():
 
         if a.dry_run:
             print(f"\n--- WOULD DRAFT reply to {sender} | {d['subject']}{extra}\n{body}\n")
+            made += 1
             continue
 
         user, pwd = se.gmail_login()
@@ -215,7 +216,10 @@ def main():
         made += 1
 
     conn.commit()
-    print(f"\n{made} reply draft(s) saved in Gmail Drafts - open Gmail, edit if needed, tap Send.")
+    if a.dry_run:
+        print(f"\nDRY RUN: {made} reply draft(s) WOULD be created. Nothing was saved. Run without --dry-run to create them.")
+    else:
+        print(f"\n{made} reply draft(s) saved in Gmail Drafts - open Gmail, edit if needed, tap Send.")
     for s in skipped:
         print(f"  skipped: {s}")
     if not made and not skipped:

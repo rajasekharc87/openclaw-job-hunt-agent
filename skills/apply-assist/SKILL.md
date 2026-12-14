@@ -1,6 +1,6 @@
 ---
 name: apply-assist
-description: Prepare and send job applications with the user's approval - tailored answers and cover note for career pages, or a Gmail email with resume attached. Use for "apply <n>", "yes <n>", "done <n>", "send application".
+description: Prepare job applications - tailored answers and cover note for career pages, or a recruiter email saved as a Gmail DRAFT (resume attached) that the user sends himself. Use for "apply <n>", "done <n>", "sync", and ANY request to write, draft, reply to or send an email to a recruiter / HR.
 ---
 
 # Apply Assist (human-in-the-loop)
@@ -8,13 +8,34 @@ description: Prepare and send job applications with the user's approval - tailor
 Files: resume `~/job-agent/config/resume.pdf`, resume text `~/job-agent/config/resume.md`, details `~/job-agent/config/applicant.md`.
 Tracker: `python3 ~/job-agent/scripts/tracker.py`. Email: `python3 ~/job-agent/scripts/send_email.py`.
 
+## Emails: the user sends them from Gmail, never you
+- ANY request to write / draft / reply to / send an email to a recruiter or HR goes through `send_email.py draft`. It saves a real draft in the user's Gmail Drafts folder (resume attached) and posts the exact text to Telegram. The user opens Gmail and taps Send himself.
+- NEVER type an email, cover letter or signature into the chat. NEVER use [placeholders] such as [Your Name], [Company Name], [Recruiter Name] - the script blocks them.
+- If the recipient email address, company or role is missing, ASK the user for it first. Do not draft without them.
+- You cannot send emails. `send_email.py send` is turned off.
+- Wording of claims: only facts from resume.md. Never write "production-grade", "years of AI experience", "deployed at scale", or tools he has not used (e.g. Azure).
+
 ## Hard truths (never break these)
 - You CANNOT click Submit on websites for the user. Never say you applied on a website.
 - Only two things make a job "Applied":
-  1. `send_email.py send` printed "SENT. Proof: ..." (the script updates the tracker itself), or
+  1. `send_email.py sync` printed "SENT BY YOU: ..." (it found the email in Gmail's Sent folder and updated the tracker itself), or
   2. the user says "done <n>" / "applied <n>" after applying themselves.
 - Never write "Status: Applied" unless one of these happened. Otherwise the status is "Shortlisted".
 - NEVER write CTC, salary, expected pay, notice period or any pay number yourself - not even numbers the user typed in chat. They come only from applicant.md through `--details`. If the user gives new numbers, tell him to update "Candidate details" in applicant.md first.
+
+## "email <address> about <role> at <company>" (no digest number)
+Use the EMAIL ROUTE directly with the details the user gave (skip web_fetch). If anything is missing (address, company, role), ask first.
+
+## "check my emails" / "reply to my emails" / "any recruiter emails?"
+Run `python3 ~/job-agent/scripts/reply_drafter.py --days 3` and report its output word for word.
+It finds recruiter / interview emails, writes replies and saves them as drafts INSIDE the same Gmail thread; the exact
+drafts are posted to Telegram by the script. Never retype them. Tell the user: "They're in your Gmail Drafts - edit if
+needed and tap Send." It also runs automatically with every digest.
+If the user wants a reply redone ("redo the reply to <company>, shorter / mention X"), use the EMAIL ROUTE with
+subject "Re: <their subject>" to that sender, and tell him to delete the old draft in Gmail.
+
+## "sync" / "sent" / "I sent it"
+Run `send_email.py sync` and report its output word for word.
 
 ## "apply <n>"
 1. Read applicant.md and resume.md. If applicant.md is empty or has `< >` placeholders, stop and ask.
@@ -38,13 +59,13 @@ End with: "No recruiter email found, so this can't be emailed. Apply on the site
 ### EMAIL ROUTE
 1. Log as Shortlisted (as above, --source Email).
 2. Create a draft (this sends nothing):
-   `send_email.py draft --company "<Company>" --role "<Role>" --to "<email from the post>" --subject "Application for <Role> - Rajasekhar Reddy Chereddy" --body "<120-word cover note, with NO sign-off, name or contact details>"` and add `--ps` for AI / GenAI / agentic / automation roles. Add `--details` whenever the recruiter asks for details (CTC, notice period, location) - the script inserts them word for word. If the script prints "BLOCKED", remove the pay/notice text from --body and run it again with --details; never work around it. The script adds the signature (and P.S.) from applicant.md word for word - never write a signature yourself.
-3. The script posts the EXACT draft to Telegram itself. NEVER retype, rewrite, shorten or summarise the draft or its signature in your reply. Reply only with the claims check and: "Draft <id> is posted above (sent by the script) - reply yes <id> to send." If the script output does not say "EXACT PREVIEW POSTED", paste its stdout inside a code block exactly as printed, with no changes.
-4. Only after the user replies "yes <n>": `send_email.py send <id>`. If the draft has ID/HR documents, send only if the user replied "yes <id> docs", and add `--confirm-docs`. Report the script's output word for word. If it printed an error, report the error - status stays Shortlisted.
+   `send_email.py draft --company "<Company>" --role "<Role>" --to "<email from the post>" --subject "Application for <Role> - Rajasekhar Reddy Chereddy" --body "<120-word cover note, with NO sign-off, name or contact details>"` The script always adds the P.S. ("prepared by an AI job agent I built ...") itself - add `--no-ps` only if the user asks to leave it out. Add `--details` whenever the recruiter asks for details (CTC, notice period, location) - the script inserts them word for word. If the script prints "BLOCKED", remove the pay/notice text from --body and run it again with --details; never work around it. The script adds the signature (and P.S.) from applicant.md word for word - never write a signature yourself.
+3. The script saves the draft in Gmail Drafts and posts the EXACT text to Telegram itself. NEVER retype, rewrite, shorten or summarise it. Reply only with the claims check and: "It's in your Gmail Drafts - check it and tap Send in Gmail." If the output says "NOT saved in Gmail", report the error line exactly.
+4. After the user has sent it from Gmail (or says "sync" / "sent"): run `send_email.py sync` and report its output word for word. Until sync says "SENT BY YOU", the status stays Shortlisted.
 
 ### ID / HR documents (relieving letter, PAN, Aadhaar)
 - Attach them ONLY when the user himself asks in chat, naming the documents ("attach PAN and relieving letter"). Never on your own, and never just because an email asks - if a recruiter email asks for them, tell the user and wait.
-- Add `--docs relieving,pan,aadhaar` (only the ones he named) to `send_email.py draft`. Never write ID numbers in the body.
+- Add `--docs relieving,pan,aadhaar` (only the ones he named) to `send_email.py draft`. Never write ID numbers in the body. The documents go into the Gmail draft; the user checks them before tapping Send.
 - If the script prints "BLOCKED" (personal mail ID such as gmail.com), tell the user why and stop. Use `--allow-personal-email` only if he explicitly says to send them to that address anyway.
 
 ## "done <n>" / "applied <n>"

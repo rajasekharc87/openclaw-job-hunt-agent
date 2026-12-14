@@ -12,6 +12,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SOURCES = [
+    ("APPLICATIONS YOU SENT FROM GMAIL DRAFTS (tracker sync)", "send_email.py sync"),
+    ("REPLY DRAFTS SAVED IN YOUR GMAIL (recruiter / interview emails - edit if needed, tap Send)", "reply_drafter.py --days 3"),
     ("FROM YOUR GMAIL (job alerts, recruiters, interviews)", "gmail_jobs.py"),
     ("COMPANY CAREER BOARDS (Greenhouse / Lever / Ashby - usually no login)", "ats_search.py"),
     ("JOB MARKET (Adzuna)", "job_search.py"),
@@ -20,10 +22,11 @@ SOURCES = [
 
 def main():
     extra = ["--all"] if "--all" in sys.argv else []
-    for title, script in SOURCES:
+    for title, cmd in SOURCES:
+        script, *args = cmd.split()
         print(f"\n===== {title} =====")
         try:
-            r = subprocess.run([sys.executable, str(HERE / script), *extra], capture_output=True,
+            r = subprocess.run([sys.executable, str(HERE / script), *(args or extra)], capture_output=True,
                                text=True, timeout=180, cwd=HERE, encoding="utf-8", errors="replace")
             out = (r.stdout or "").strip()
             print(out if out else "(no output)")

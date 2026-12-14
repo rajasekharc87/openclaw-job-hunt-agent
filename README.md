@@ -31,7 +31,7 @@ flowchart LR
     D --> GM[Gmail IMAP<br/>read-only]
     D --> B[Greenhouse / Lever / Ashby<br/>public job APIs]
     D --> Z[Adzuna API]
-    T --> E[send_email.py] --> SMTP[Gmail SMTP]
+    T --> E[send_email.py] --> GD[Gmail Drafts<br/>I tap Send]
     T --> TR[tracker.py] --> DB[(SQLite)]
     T --> AG[apply_graph.py<br/>LangGraph]
 ```
@@ -59,7 +59,7 @@ flowchart TD
     IR -- high-severity issue --> DR
     IR --> HR[/human_review:<br/>approve · edit · reject/]
     HR -- edit --> DR
-    HR -- approve, email job --> EM[send_email<br/>Applied with Gmail proof]
+    HR -- approve, email job --> EM[Gmail draft<br/>I send it, sync marks Applied]
     HR -- approve, career page --> SL[save_shortlist<br/>ready-to-paste package]
     HR -- reject --> Y
 ```
@@ -192,7 +192,8 @@ job-agent/
 │   ├── gmail_jobs.py           # read-only Gmail job emails
 │   ├── ats_search.py           # Greenhouse / Lever / Ashby APIs
 │   ├── job_search.py           # Adzuna API, parallel queries
-│   ├── send_email.py           # draft → approve → send, Applied on proof
+│   ├── send_email.py           # Gmail draft → I send → sync marks Applied
+│   ├── reply_drafter.py        # recruiter/interview emails → reply draft in the same Gmail thread
 │   ├── tracker.py              # SQLite application tracker
 │   ├── apply_graph.py          # LangGraph apply flow
 │   ├── llm.py                  # Gemini JSON helper

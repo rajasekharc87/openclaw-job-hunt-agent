@@ -23,7 +23,7 @@ Script: `python3 ~/job-agent/scripts/tracker.py <command>` (Windows: `python %US
 Allowed statuses: Shortlisted (prepared, NOT applied yet), Applied, Screening, Interview R1, Interview R2, HR Round, Offer, Rejected, Withdrawn.
 
 ## Rules
-- "Applied" only when the user says they applied, or send_email.py reported SENT. Never infer it.
+- "Applied" only when the user says they applied, or `send_email.py sync` reported "SENT BY YOU". Never infer it.
 - Confirm each change in one short line, e.g. "Logged: HCL - GenAI Engineer (Applied)".
 - For follow-ups, offer a short, polite follow-up message draft. Never send emails or messages yourself.
 - If a company name is ambiguous, ask once before writing.

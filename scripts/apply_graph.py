@@ -218,18 +218,13 @@ def send_email_node(state: ApplyState):
                          + (["--ps"] if re.search(r"\b(ai|genai|gen ai|agent|agentic|automation|llm|ml|machine learning)\b",
                                                   state["role"], re.I) else []),
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
-    m = re.search(r"send_email\.py send (\w+)", out.stdout)
-    if not m:
-        return {"status": f"Draft failed: {out.stderr.strip()[-200:] or out.stdout[-200:]}", "log": add_log(state, "Draft failed")}
+    m = re.search(r"^Draft (\w+)\s+\|", out.stdout, re.M)
+    if not m or "SAVED IN GMAIL DRAFTS" not in out.stdout:
+        return {"status": f"Draft failed: {out.stderr.strip()[-200:] or out.stdout[-300:]}", "log": add_log(state, "Draft failed")}
     did = m.group(1)
-    if state.get("no_send"):
-        return {"status": f"Email draft {did} saved, NOT sent (--no-send). Send later: send_email.py send {did}",
-                "log": add_log(state, "Draft saved, not sent")}
-    sent = subprocess.run([py, str(HERE / "send_email.py"), "send", did], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
-    ok = "SENT" in sent.stdout
-    return {"status": sent.stdout.strip() if ok else f"Send failed: {(sent.stderr or sent.stdout).strip()[-200:]}",
-            "log": add_log(state, "Email sent (proof from Gmail)" if ok else "Email send failed")}
+    return {"status": f"Email {did} saved in your Gmail Drafts - open Gmail, check it and tap Send. "
+                      "The tracker becomes Applied after 'send_email.py sync' finds it in Sent.",
+            "log": add_log(state, "Gmail draft created; user sends it from Gmail")}
 
 
 def save_shortlist(state: ApplyState):

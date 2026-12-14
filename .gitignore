@@ -19,3 +19,10 @@ config/*.pdf
 config/*.jpg
 config/*.jpeg
 config/*.png
+
+# Private by default: only these config files are shared
+config/*
+!config/profile.json
+!config/ats_companies.json
+!config/secrets.example.env
+*.db

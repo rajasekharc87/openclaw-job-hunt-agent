@@ -13,6 +13,8 @@ Usage:
   python reply_drafter.py --days 7
   python reply_drafter.py --dry-run    # show what would be drafted, create nothing
   python reply_drafter.py --mock       # offline test (no Gmail, no Gemini)
+  python reply_drafter.py --from "Navyasree"          # reply to the latest email from this person (last 30 days)
+  python reply_drafter.py --from "hr@company.com" --note "say I am available Monday"
 """
 import argparse
 import email
@@ -58,7 +60,7 @@ Rules:
 - If they ask for a resume / CV, set attach_resume=true and mention it is attached.
 - No placeholders like [Name] or [Date] anywhere.
 
-Email category: {category}
+{user_request}Email category: {category}
 From: {sender}
 Subject: {subject}
 Body:
@@ -87,6 +89,28 @@ def facts():
                                                  l, re.I))
             parts.append(txt[:4000])
     return "\n\n".join(parts) or "(no resume.md found)"
+
+
+def fetch_from(who, days):
+    """Latest email from a sender (name or address) in the inbox, read-only."""
+    sec = load_secrets()
+    user = sec.get("JOBMAIL_ADDRESS") or sec.get("GMAIL_ADDRESS")
+    pwd = sec.get("JOBMAIL_APP_PASSWORD") or sec.get("GMAIL_APP_PASSWORD")
+    if not user or not pwd:
+        sys.exit("Missing JOBMAIL_ADDRESS / JOBMAIL_APP_PASSWORD in config/secrets.env")
+    who = who.replace('"', "").strip()
+    m = imaplib.IMAP4_SSL("imap.gmail.com", 993)
+    m.login(user, pwd)
+    m.select("INBOX", readonly=True)
+    typ, data = m.search(None, "X-GM-RAW", f'"from:({who}) newer_than:{days}d"')
+    ids = data[0].split() if typ == "OK" and data and data[0] else []
+    msgs = []
+    if ids:
+        typ, d = m.fetch(ids[-1], "(BODY.PEEK[])")
+        if typ == "OK" and d and isinstance(d[0], tuple):
+            msgs.append(email.message_from_bytes(d[0][1]))
+    m.logout()
+    return msgs
 
 
 def check(ans):
@@ -122,7 +146,11 @@ def main():
     ap.add_argument("--days", type=int, default=3)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--from", dest="sender", help="reply to the latest email from this name / address (any category)")
+    ap.add_argument("--note", default="", help="what the user wants the reply to say")
     a = ap.parse_args()
+    if a.sender and a.days == 3:
+        a.days = 30
     if a.mock:
         os.environ["JOBAGENT_MOCK"] = "1"
 
@@ -130,26 +158,45 @@ def main():
     conn.execute("CREATE TABLE IF NOT EXISTS reply_drafts (msg_id TEXT PRIMARY KEY, draft_id TEXT, "
                  "result TEXT, created_on TEXT DEFAULT (date('now','localtime')))")
     me = (load_secrets().get("GMAIL_ADDRESS") or load_secrets().get("JOBMAIL_ADDRESS") or "").lower()
-    msgs = [email.message_from_string(m) for m in MOCK] if a.mock else fetch(load_secrets(), a.days)
+    if a.mock:
+        msgs = [email.message_from_string(m) for m in MOCK]
+    elif a.sender:
+        msgs = fetch_from(a.sender, a.days)
+        if not msgs:
+            print(f"NO EMAIL FOUND from '{a.sender}' in the last {a.days} days. Check the name / spelling, "
+                  "or give the sender's email address.")
+            return
+    else:
+        msgs = fetch(load_secrets(), a.days)
     my_facts = facts()
     made, skipped = 0, []
 
     for msg in msgs:
         mid = (msg.get("Message-ID") or "").strip()
-        if not mid or conn.execute("SELECT 1 FROM reply_drafts WHERE msg_id=?", (mid,)).fetchone():
+        if not mid or (not a.sender and conn.execute("SELECT 1 FROM reply_drafts WHERE msg_id=?", (mid,)).fetchone()):
             continue
         name, sender = parseaddr(dec(msg.get("Reply-To") or msg.get("From")))
         subject = " ".join(dec(msg.get("Subject")).split())  # unfold long subjects
         text = body_text(msg)
-        cat = classify(sender, subject, text)
-        if cat not in REPLY_CATEGORIES or not sender or NO_REPLY.search(sender) or sender.lower() == me:
+        cat = classify(sender, subject, text) or "Other"
+        if not sender or sender.lower() == me:
             continue
-        if not a.mock and already_replied_in_gmail(mid):
+        if not a.sender and (cat not in REPLY_CATEGORIES or NO_REPLY.search(sender)):
+            continue
+        if a.sender and NO_REPLY.search(sender):
+            print(f"That email is from an automated address ({sender}) - replies to it are not read. No draft created.")
+            continue
+        if not a.mock and not a.sender and already_replied_in_gmail(mid):
             conn.execute("INSERT OR IGNORE INTO reply_drafts(msg_id,result) VALUES(?, 'already replied')", (mid,))
             continue
 
-        ans = ask_json(PROMPT.format(facts=my_facts, category=cat, sender=f"{name} <{sender}>", subject=subject,
-                                     body=text[:3500]), mock_answer=MOCK_ANSWER)
+        req = ""
+        if a.sender:
+            req = ("THE USER EXPLICITLY ASKED FOR A REPLY TO THIS EMAIL: needs_reply must be true unless it is a possible scam.\n"
+                   + (f"What the user wants the reply to say: {a.note}\n" if a.note else "") + "\n")
+        prompt = PROMPT.format(facts=my_facts, category=cat, sender=f"{name} <{sender}>", subject=subject,
+                               body=text[:3500], user_request=req)
+        ans = ask_json(prompt, mock_answer=MOCK_ANSWER)
         if not ans.get("needs_reply"):
             reason = ans.get("reason", "no reply needed")
             skipped.append(f"{subject} - {reason}")
@@ -159,8 +206,6 @@ def main():
                 conn.execute("INSERT OR IGNORE INTO reply_drafts(msg_id,result) VALUES(?,?)", (mid, reason[:200]))
             continue
 
-        prompt = PROMPT.format(facts=my_facts, category=cat, sender=f"{name} <{sender}>", subject=subject,
-                               body=text[:3500])
         body, problem = check(ans)
         if problem:  # one retry with the broken rule spelled out
             ans = ask_json(prompt + f"\n\nYOUR PREVIOUS ANSWER BROKE A RULE: {problem}. Rewrite the body and fix it.",

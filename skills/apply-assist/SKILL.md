@@ -26,6 +26,9 @@ Tracker: `python3 ~/job-agent/scripts/tracker.py`. Email: `python3 ~/job-agent/s
 ## "email <address> about <role> at <company>" (no digest number)
 Use the EMAIL ROUTE directly with the details the user gave (skip web_fetch). If anything is missing (address, company, role), ask first.
 
+## Replies to an email that is already in Gmail -> use the gmail-reply skill
+(e.g. "reply to Navyasree", "create a reply for the Infosys HR mail"): run `python3 ~/job-agent/scripts/reply_drafter.py --from "<name or email>"`.
+
 ## "check my emails" / "reply to my emails" / "any recruiter emails?"
 Run `python3 ~/job-agent/scripts/reply_drafter.py --days 3` and report its output word for word.
 It finds recruiter / interview emails, writes replies and saves them as drafts INSIDE the same Gmail thread; the exact
